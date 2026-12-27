@@ -2,11 +2,11 @@
 
 Android 手机和平板的电子书客户端。应用 ID 为 `com.codezyu.library`，最低 Android 8.0，支持 arm64-v8a 和 x86_64。
 
-## 下载 v0.1.2 开发预览版
+## 下载 v0.1.3 开发预览版
 
-[加速下载 APK（线路一）](https://gh-proxy.com/https://github.com/codezyu/library/releases/download/v0.1.2/Library-0.1.2-debug.apk) · [加速下载 APK（线路二）](https://gh-proxy.org/https://github.com/codezyu/library/releases/download/v0.1.2/Library-0.1.2-debug.apk) · [GitHub 直连](https://github.com/codezyu/library/releases/download/v0.1.2/Library-0.1.2-debug.apk) · [SHA-256 校验文件](https://github.com/codezyu/library/releases/download/v0.1.2/Library-0.1.2-debug.apk.sha256)
+[加速下载 APK（线路一）](https://gh-proxy.com/https://github.com/codezyu/library/releases/download/v0.1.3/Library-0.1.3-debug.apk) · [加速下载 APK（线路二）](https://gh-proxy.org/https://github.com/codezyu/library/releases/download/v0.1.3/Library-0.1.3-debug.apk) · [GitHub 直连](https://github.com/codezyu/library/releases/download/v0.1.3/Library-0.1.3-debug.apk) · [SHA-256 校验文件](https://github.com/codezyu/library/releases/download/v0.1.3/Library-0.1.3-debug.apk.sha256)
 
-使用 v0.1.1 的读者可以在「我的 → 应用更新」检查并安装。使用 v0.1.0 的读者请下载上面的 APK 覆盖安装一次，无需卸载。[查看版本说明](https://github.com/codezyu/library/releases/tag/v0.1.2)
+使用 v0.1.1 或 v0.1.2 的读者可以在「我的 → 应用更新」检查并安装。使用 v0.1.0 的读者请下载上面的 APK 覆盖安装一次，无需卸载。[查看版本说明](https://github.com/codezyu/library/releases/tag/v0.1.3)
 
 ## 应用内更新
 
@@ -18,13 +18,13 @@ Android 手机和平板的电子书客户端。应用 ID 为 `com.codezyu.librar
 
 默认打开书架。点右上角加号，选择本机 EPUB 或 PDF，可多选。应用复制文件到私有书库，按内容摘要去重。不同文件即使同名也单独保留位置、笔记和 AI 记录。长按书目可批量分类，更多菜单可分享、打开阅读助手或向 Kindle 发件。
 
-EPUB 由 Readium 渲染，PDF 用 Android PdfRenderer 显示，用 PDFBox 提取文字。点正文中部可显示或收起阅读工具栏。滑动或使用目录换页，点进度跳转。流式 EPUB 可调整排版，固定版式保留原页。阅读设置可单独保存，也可设为本机或分类默认。
+EPUB 由 Readium 渲染，PDF 用 Android PdfRenderer 显示，用 PDFBox 提取文字。打开图书后默认全屏阅读，轻点页面中间显示或收起工具栏。屏幕边缘滑动可临时呼出系统栏。点按左、右侧分别向前后翻页，短暂显示翻页方向。也可以滑动翻页、用目录或阅读进度跳转。流式 EPUB 可调整排版，固定版式保留原页。阅读设置可单独保存，也可设为本机或分类默认。
 
 ## 联网功能
 
 - **找书**　「我的 → 账号与域名」选择已确认的站点。连通性测试不能证明站点归属。登录凭据按域名使用。在线书目字段和可用性取决于第三方服务。下载完成才解析文件，不为识别版式提前下载。
 - **Kindle**　配置已获亚马逊认可的发件地址、SMTP 主机、端口、授权码及 Kindle 接收地址。测试邮件和实际投递均由用户主动发起。邮件服务接受请求后仍需到 Kindle 查看是否入库。
-- **AI 阅读助手**　「我的 → AI 阅读助手」使用个人 OpenCode Go API Key 获取并选择模型。请先确认订阅适用范围及额度。主动提问会发送问题、近期对话和候选段落，总结可能分批提交全书可提取的文字。摘要和对话记录保留在本地。图片、扫描页未进行 OCR 或多模态分析。
+- **AI 阅读助手**　「我的 → AI 阅读助手」使用个人 OpenCode Go API Key 获取并选择模型。请先确认订阅适用范围及额度。主动提问会发送问题、近期对话和候选段落，总结可能分批提交全书可提取的文字。摘要和对话记录保留在本地。总结时可切换到其他应用，完成的每一段会保存。连接中断或应用被系统结束后，回到同一本书的「全书摘要」，点击「继续总结」或「继续汇总」。v0.1.2 及更早版本未落盘的分段无法恢复。图片、扫描页未进行 OCR 或多模态分析。
 - 仅处理有权使用的图书。无需联网账号即可导入和阅读本地文件。
 
 ## 构建

@@ -85,6 +85,8 @@ class LibraryApp : Application() {
     val files by lazy { File(filesDir, "books").apply { mkdirs() } }
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val books = mutableStateListOf<Book>()
+    // Only running summaries are retained when the reader is closed.
+    internal val summaries = mutableMapOf<String, ReadingAI>()
     val library by lazy { LibraryEngine(this) }
     val updates by lazy { AppUpdates(this) }
     var notice by mutableStateOf("")

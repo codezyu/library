@@ -1,12 +1,18 @@
 package com.codezyu.library
 
+import androidx.lifecycle.Lifecycle
+import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.ByteArrayOutputStream
+import java.io.File
+import java.net.SocketException
 import java.util.UUID
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.*
 import org.junit.*
 import org.junit.runner.RunWith
 
@@ -57,6 +63,58 @@ class OfflineReadingTest {
     @Test
     fun rustRetrievalKeepsSourceIndices() {
         Assert.assertArrayEquals(intArrayOf(1), Retrieval.rank("红伞", "河岸\u001e红伞\u001e旧信封", 3))
+    }
+
+    @Test
+    fun backgroundSummaryResumesOnlyOverviewAfterConnectionAbort() = runBlocking {
+        val book = app.library.ingest(sample().inputStream(), "background.epub")
+        val started = CountDownLatch(1)
+        val background = CountDownLatch(1)
+        val requests = mutableListOf<String>()
+        val ai =
+            ReadingAI(app, book) { prompt ->
+                requests += prompt
+                if (prompt.startsWith("请逐章")) {
+                    started.countDown()
+                    check(background.await(25, TimeUnit.SECONDS))
+                    "已在后台归纳原文"
+                } else throw SocketException("Software caused connection abort")
+            }
+        try {
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                scenario.onActivity { SummaryService.begin(app, ai) }
+                Assert.assertTrue("未开始归纳", started.await(25, TimeUnit.SECONDS))
+                scenario.onActivity { Assert.assertSame(ai, Reading(app, book, "phone").ai) }
+                scenario.moveToState(Lifecycle.State.CREATED)
+                background.countDown()
+                withTimeout(25000) {
+                    while (withContext(Dispatchers.Main) { book.id in app.summaries }) delay(80)
+                }
+                Assert.assertTrue(ai.status, ai.status.contains("网络连接中断"))
+                Assert.assertEquals(2, requests.size)
+            }
+            val retry = mutableListOf<String>()
+            val reopened =
+                ReadingAI(app, book) { prompt ->
+                    retry += prompt
+                    "恢复完成"
+                }
+            Assert.assertEquals("继续汇总", reopened.resumeLabel)
+            Assert.assertTrue(reopened.summary!!.answer.contains("已在后台归纳原文"))
+            reopened.start(true)
+            Assert.assertTrue(retry.single().startsWith("为《"))
+            Assert.assertNull(reopened.resumeLabel)
+            val finished = ReadingAI(app, book)
+            Assert.assertNull(finished.resumeLabel)
+            Assert.assertTrue(finished.summary!!.answer.contains("恢复完成"))
+        } finally {
+            background.countDown()
+            app.file(book).delete()
+            val folder = File(app.filesDir, "assistant/${book.id}")
+            File(folder, "summary.json").delete()
+            File(folder, "summary-progress.json").delete()
+            folder.delete()
+        }
     }
 
     @Test

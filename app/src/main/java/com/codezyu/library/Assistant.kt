@@ -67,10 +67,10 @@ data class Exchange(
     }
 }
 
-private fun numbered(lines: List<Passage>) =
+internal fun numbered(lines: List<Passage>) =
     lines.mapIndexed { i, p -> "[${i+1}] ${p.label} ${p.text}" }.joinToString("\n")
 
-private fun range(lines: List<Passage>) =
+internal fun range(lines: List<Passage>) =
     listOf(lines.first().label, lines.last().label).distinct().joinToString(" 至 ")
 
 private val cite = Regex("""\[(\d+)]""")
@@ -92,11 +92,12 @@ class ReadingAI(
     private val dir = File(app.filesDir, "assistant/${book.id}").apply { mkdirs() }
     private val history = File(dir, "chat.json")
     private val digest = File(dir, "summary.json")
+    private val work = File(dir, "summary-progress.json")
     private val session =
         app.get("session:${book.id}").ifBlank {
             UUID.randomUUID().toString().also { app.put("session:${book.id}", it) }
         }
-    var tab by mutableIntStateOf(0)
+    var tab by mutableIntStateOf(if (work.isFile) 1 else 0)
     var draft by mutableStateOf("")
     var status by mutableStateOf("")
     var running by mutableStateOf(false)
@@ -105,8 +106,12 @@ class ReadingAI(
             if (history.exists()) JSONArray(history.readText()).objects().map(Exchange::read)
             else emptyList()
         )
+    var resumeLabel by mutableStateOf(SummaryDraft(work).resumeLabel)
     var summary by
-        mutableStateOf(if (digest.exists()) Exchange.read(JSONObject(digest.readText())) else null)
+        mutableStateOf(
+            SummaryDraft(work).preview()
+                ?: if (digest.exists()) Exchange.read(JSONObject(digest.readText())) else null
+        )
     private var source: SourceText? = null
     val configured
         get() = app.get("model").isNotBlank() && app.secret("go").isNotBlank()
@@ -130,61 +135,25 @@ class ReadingAI(
                         "${data.sections-data.missing.size} / ${data.sections} 个章节或页含文字 · 未分析图片"
                     if (data.missing.isNotEmpty())
                         coverage += "\n未提取文字：${data.missing.joinToString("、")}"
-                    val batches = splitPassages(lines, budget)
                     suspend fun call(prompt: String): String {
                         currentCoroutineContext().ensureActive()
                         return completion?.invoke(prompt) ?: go.complete(prompt, effort)
                     }
                     if (summarize) {
-                        val partial = mutableListOf<String>()
-                        val skipped = mutableListOf<String>()
-                        val refs = mutableListOf<Passage>()
-                        for ((i, batch) in batches.withIndex()) {
-                            withContext(Dispatchers.Main) {
-                                status = "正在归纳 ${i+1} / ${batches.size} 段"
-                            }
-                            try {
-                                val text =
-                                    call(
-                                        "请逐章归纳下列书中片段，保留章节名称与关键细节，整段不超过 400 字，不输出引用编号。\n" +
-                                            numbered(batch)
-                                    )
-                                partial += "${range(batch)}\n$text"
-                                refs += batch.distinctBy { it.label }
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (e: Exception) {
-                                skipped += range(batch)
-                                if (
-                                    batches.size == 1 ||
-                                        i == 0 && e.message?.contains("401") == true
-                                )
-                                    throw e
-                            }
-                        }
-                        check(partial.isNotEmpty()) { "所有分段均未生成摘要，请检查模型配置及用量" }
-                        withContext(Dispatchers.Main) { status = "正在汇总全书…" }
-                        var notes = partial.joinToString("\n")
-                        while (notes.length > budget) {
-                            val next =
-                                notes
-                                    .chunked(budget)
-                                    .map { call("压缩为不超过 350 字的要点，保留原文线索：\n$it") }
-                                    .joinToString("\n")
-                            check(next.length < notes.length) { "当前模型无法压缩摘要" }
-                            notes = next
-                        }
-                        val incomplete = skipped.isNotEmpty() || data.missing.isNotEmpty()
-                        val overview =
-                            call("为《${book.title}》撰写概览和核心要点，限以下资料，不补充未覆盖章节。纯文本，不要编号引用。\n$notes")
-                        if (skipped.isNotEmpty()) coverage += "\n生成失败：${skipped.joinToString("、")}"
-                        Exchange(
-                            if (incomplete) "部分摘要" else "全书摘要",
-                            overview + "\n\n分章摘要\n\n" + partial.joinToString("\n\n"),
-                            refs.distinctBy { it.place },
-                            coverage,
-                        )
+                        SummaryDraft(work)
+                            .build(
+                                book.title,
+                                lines,
+                                budget,
+                                coverage,
+                                data.missing.isNotEmpty(),
+                                progress = { message ->
+                                    withContext(Dispatchers.Main) { status = message }
+                                },
+                                call = { call(it) },
+                            )
                     } else {
+                        val batches = splitPassages(lines, budget)
                         val context =
                             chats.takeLast(3).joinToString("\n") {
                                 it.question + "\n" + it.answer.take(500)
@@ -244,7 +213,11 @@ class ReadingAI(
                     }
                 }
             if (summarize) {
-                withContext(Dispatchers.IO) { digest.writeText(result.json().toString()) }
+                withContext(Dispatchers.IO) {
+                    digest.writeSummary(result.json())
+                    work.delete()
+                }
+                resumeLabel = null
                 summary = result
             } else {
                 val next = chats + result
@@ -258,7 +231,12 @@ class ReadingAI(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            status = e.message ?: "服务请求失败"
+            if (summarize) {
+                val saved = withContext(Dispatchers.IO) { SummaryDraft(work) }
+                resumeLabel = saved.resumeLabel
+                saved.preview()?.let { summary = it }
+                status = summaryError(e) + (if (resumeLabel != null) "，可继续上次的任务" else "")
+            } else status = e.message ?: "服务请求失败"
         } finally {
             running = false
         }
@@ -280,7 +258,7 @@ fun Assistant(r: Reading, wide: Boolean, modifier: Modifier) {
             confirm = sum
             return
         }
-        app.scope.launch { ai.start(sum) }
+        if (sum) SummaryService.begin(app, ai) else app.scope.launch { ai.start(false) }
     }
     fun visit(p: Passage) {
         r.jump(p.place, true)
@@ -398,7 +376,10 @@ fun Assistant(r: Reading, wide: Boolean, modifier: Modifier) {
             )
         else
             Button({ submit(true) }, Modifier.fillMaxWidth(), enabled = !ai.running) {
-                Text(if (ai.summary == null) "总结全书" else "重新总结")
+                Text(
+                    if (ai.running) "处理中…"
+                    else ai.resumeLabel ?: if (ai.summary == null) "总结全书" else "重新总结"
+                )
             }
         Text(
             "OpenCode Go · " + app.get("model").ifEmpty { "尚未设置" },

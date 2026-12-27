@@ -110,8 +110,10 @@ fun LibraryScreen() {
             if (app.notice == n) app.notice = ""
         }
     }
-    Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-        val b = nav.current
+    val b = nav.current
+    // The reader applies its own insets so a transient system bar never repaginates a book.
+    val outerInsets = if (b == null) WindowInsets.safeDrawing else WindowInsets(0, 0, 0, 0)
+    Box(Modifier.fillMaxSize().windowInsetsPadding(outerInsets)) {
         when {
             b != null -> key(b.id) { Reader(b) { nav.current = null } }
             nav.preferences.isNotBlank() -> SettingsPage(nav.preferences)

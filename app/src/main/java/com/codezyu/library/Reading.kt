@@ -11,7 +11,11 @@ import android.os.ParcelFileDescriptor
 import android.view.ActionMode
 import android.view.Menu
 import android.view.MenuItem
+import android.view.ViewTreeObserver
+import android.view.animation.DecelerateInterpolator
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.*
 import androidx.compose.foundation.layout.*
@@ -24,6 +28,7 @@ import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.input.pointer.pointerInput
@@ -32,6 +37,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.fragment.app.FragmentContainerView
 import kotlin.math.*
@@ -42,6 +50,7 @@ import org.readium.r2.navigator.epub.*
 import org.readium.r2.navigator.input.*
 import org.readium.r2.navigator.preferences.*
 import org.readium.r2.navigator.preferences.Color as ReaderColor
+import org.readium.r2.navigator.preferences.ReadingProgression
 import org.readium.r2.shared.publication.*
 import org.readium.r2.shared.publication.epub.EpubLayout
 import org.readium.r2.shared.publication.presentation.presentation
@@ -61,7 +70,7 @@ fun List<Link>.flatToc(): List<Link> = flatMap { listOf(it) + it.children.flatTo
 
 class Reading(val app: LibraryApp, val book: Book, val device: String) {
     val id = book.id
-    val ai by lazy { ReadingAI(app, book) }
+    val ai by lazy { app.summaries[id] ?: ReadingAI(app, book) }
     var pub by mutableStateOf<Publication?>(null)
     var pdf by mutableStateOf<PdfRenderer?>(null)
     var epub by mutableStateOf<EpubNavigatorFragment?>(null)
@@ -70,7 +79,8 @@ class Reading(val app: LibraryApp, val book: Book, val device: String) {
 
     var current by mutableStateOf(app.get("position:$id"))
     var percent by mutableIntStateOf(book.progress)
-    var chrome by mutableStateOf(true)
+    var chrome by mutableStateOf(false)
+    var turn by mutableStateOf<TurnCue?>(null)
     var panel by mutableStateOf("")
     var citation by mutableStateOf("")
     var before: String? by mutableStateOf(null)
@@ -109,8 +119,19 @@ class Reading(val app: LibraryApp, val book: Book, val device: String) {
         app.put("marks:$id", JSONArray(marks.map(Passage::json)).toString())
     }
 
+    fun tap(fraction: Float, move: (Int) -> Boolean) {
+        val step = tapStep(fraction)
+        if (step == 0) {
+            turn = null
+            chrome = !chrome
+        } else {
+            turn = TurnCue(step, move(step))
+        }
+    }
+
     fun jump(place: String, reference: Boolean = false) {
         if (reference && before == null) before = current
+        if (reference) chrome = true
         citation = if (reference) place else ""
         if (book.pdf) pageRequest = place.toIntOrNull() ?: 0
         else place.locator()?.let { epub?.go(it, false) }
@@ -147,6 +168,77 @@ class Reading(val app: LibraryApp, val book: Book, val device: String) {
             columnCount = if (two) ColumnCount.TWO else ColumnCount.ONE,
             spread = if (two) Spread.ALWAYS else Spread.NEVER,
         )
+    }
+}
+
+internal fun tapStep(x: Float) =
+    when {
+        x < .23f -> -1
+        x > .77f -> 1
+        else -> 0
+    }
+
+// A new tap restarts the cue, including consecutive turns in the same direction.
+class TurnCue(val step: Int, val moved: Boolean) {
+    val label =
+        when {
+            step > 0 -> if (moved) "下一页" else "已是最后一页"
+            else -> if (moved) "上一页" else "已是第一页"
+        }
+}
+
+@Composable
+private fun BoxScope.TurnFeedback(r: Reading) {
+    val cue = r.turn ?: return
+    val phase = remember(cue) { Animatable(0f) }
+    LaunchedEffect(cue) {
+        phase.animateTo(1f, tween(150))
+        delay(if (cue.moved) 370 else 650)
+        phase.animateTo(2f, tween(180))
+        if (r.turn === cue) r.turn = null
+    }
+    val next = cue.step > 0
+    Row(
+        Modifier.align(if (next) Alignment.BottomEnd else Alignment.BottomStart)
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .graphicsLayer {
+                alpha = (1f - abs(phase.value - 1f)).coerceIn(0f, 1f)
+                translationX = cue.step * (1f - phase.value) * 20.dp.toPx()
+            }
+            .background(Ink.copy(alpha = .83f), RoundedCornerShape(18.dp))
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        if (!next)
+            Icon(Icons.AutoMirrored.Outlined.ArrowBack, null, Modifier.size(16.dp), Color.White)
+        Text(cue.label, color = Color.White, fontSize = 13.sp, lineHeight = 18.sp)
+        if (next)
+            Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, Modifier.size(16.dp), Color.White)
+    }
+}
+
+@Composable
+private fun ImmersiveReading() {
+    val window = (LocalContext.current as FragmentActivity).window
+    DisposableEffect(window) {
+        val decor = window.decorView
+        val controller = WindowCompat.getInsetsController(window, decor)
+        val previousBehavior = controller.systemBarsBehavior
+        val bars = WindowInsetsCompat.Type.systemBars()
+        controller.systemBarsBehavior =
+            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        controller.hide(bars)
+        val focus =
+            ViewTreeObserver.OnWindowFocusChangeListener { focused ->
+                if (focused) controller.hide(bars)
+            }
+        decor.viewTreeObserver.addOnWindowFocusChangeListener(focus)
+        onDispose {
+            decor.viewTreeObserver.removeOnWindowFocusChangeListener(focus)
+            controller.systemBarsBehavior = previousBehavior
+            controller.show(bars)
+        }
     }
 }
 
@@ -228,7 +320,15 @@ fun Reader(b: Book, close: () -> Unit) {
         }
         return
     }
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    val immersive = !r.chrome && !r.assistant && r.panel.isEmpty() && r.note == null
+    if (immersive) ImmersiveReading()
+    BoxWithConstraints(
+        Modifier.fillMaxSize()
+            .background(if (immersive) r.pageColor else Paper)
+            .windowInsetsPadding(
+                if (immersive) WindowInsets.displayCutout else WindowInsets.safeDrawing
+            )
+    ) {
         val wide = maxWidth >= 720.dp
         val sidebar = wide && r.assistant && !r.peek
         val panelWidth = (maxWidth * .41f).coerceIn(320.dp, 435.dp)
@@ -259,8 +359,9 @@ fun Reader(b: Book, close: () -> Unit) {
                             nav.menu = app.books.firstOrNull { it.id == b.id } ?: b
                         }
                     }
-                Box(Modifier.weight(1f).fillMaxWidth()) {
+                Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
                     if (b.pdf) PdfView(r, two) else EpubView(r, two)
+                    TurnFeedback(r)
                     if (r.peek)
                         Button(
                             { r.peek = false },
@@ -269,7 +370,7 @@ fun Reader(b: Book, close: () -> Unit) {
                             Text("返回助手")
                         }
                 }
-                if (r.chrome || r.before != null) {
+                if (r.chrome) {
                     Row(
                         Modifier.fillMaxWidth().background(Paper),
                         verticalAlignment = Alignment.CenterVertically,
@@ -356,6 +457,27 @@ private fun EpubView(r: Reading, two: Boolean) {
     val activity = LocalContext.current as FragmentActivity
     val manager = activity.supportFragmentManager
     val scope = rememberCoroutineScope()
+    val boundaries = remember {
+        object : EpubNavigatorFragment.PaginationListener {
+            var first = false
+            var last = false
+            var previousInChapter = false
+            var nextInChapter = false
+
+            override fun onPageChanged(pageIndex: Int, totalPages: Int, locator: Locator) {
+                val order = r.pub!!.readingOrder
+                val href = locator.href.toString().substringBefore('#')
+                val rtl = r.epub?.settings?.value?.readingProgression == ReadingProgression.RTL
+                val index = if (rtl) totalPages - 1 - pageIndex else pageIndex
+                previousInChapter = index > 0
+                nextInChapter = index < totalPages - 1
+                first = index == 0 && order.first().href.toString().substringBefore('#') == href
+                last =
+                    index == totalPages - 1 &&
+                        order.last().href.toString().substringBefore('#') == href
+            }
+        }
+    }
     val frag = remember {
         val callback =
             object : ActionMode.Callback {
@@ -390,6 +512,7 @@ private fun EpubView(r: Reading, two: Boolean) {
                 .createFragmentFactory(
                     initialLocator = r.current.locator(),
                     initialPreferences = r.epubPrefs(two),
+                    paginationListener = boundaries,
                     configuration =
                         EpubNavigatorFragment.Configuration(
                             selectionActionModeCallback = callback,
@@ -416,11 +539,29 @@ private fun EpubView(r: Reading, two: Boolean) {
                 frag.addInputListener(
                     object : InputListener {
                         override fun onTap(event: TapEvent): Boolean {
-                            val x = event.point.x / container.width
-                            when {
-                                x < .23f -> frag.goBackward(true)
-                                x > .77f -> frag.goForward(true)
-                                else -> r.chrome = !r.chrome
+                            r.tap(event.point.x / container.width) { step ->
+                                val next = step > 0
+                                val inside =
+                                    if (next) boundaries.nextInChapter
+                                    else boundaries.previousInChapter
+                                val moved =
+                                    if (next) frag.goForward(true) && !boundaries.last
+                                    else frag.goBackward(true) && !boundaries.first
+                                // Readium animates resource changes but jumps within an HTML
+                                // chapter.
+                                if (moved && inside && !r.fixed && !r.opts.optBoolean("scroll")) {
+                                    container.animate().cancel()
+                                    container.translationX = step * container.width * .12f
+                                    container.alpha = .6f
+                                    container
+                                        .animate()
+                                        .translationX(0f)
+                                        .alpha(1f)
+                                        .setInterpolator(DecelerateInterpolator())
+                                        .setDuration(210L)
+                                        .start()
+                                }
+                                moved
                             }
                             return true
                         }
@@ -463,6 +604,7 @@ private fun EpubView(r: Reading, two: Boolean) {
 
 @Composable
 private fun PdfView(r: Reading, two: Boolean) {
+    val scope = rememberCoroutineScope()
     val pdf = r.pdf!!
     val count = pdf.pageCount
     val columns = if (two) 2 else 1
@@ -492,7 +634,22 @@ private fun PdfView(r: Reading, two: Boolean) {
                 state = list,
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                items(count) { PdfPage(r, it, true) }
+                items(count) { page ->
+                    PdfPage(r, page, true) { fraction ->
+                        r.tap(fraction) { step ->
+                            val canMove =
+                                if (step > 0) list.canScrollForward else list.canScrollBackward
+                            if (canMove)
+                                scope.launch {
+                                    list.animateScrollBy(
+                                        step * list.layoutInfo.viewportSize.height * .9f,
+                                        tween(260),
+                                    )
+                                }
+                            canMove
+                        }
+                    }
+                }
             }
         } else {
             val pager = rememberPagerState(index / columns) { total }
@@ -507,7 +664,21 @@ private fun PdfView(r: Reading, two: Boolean) {
             HorizontalPager(pager, Modifier.fillMaxSize()) { at ->
                 Row(Modifier.fillMaxSize()) {
                     for (i in 0 until columns) Box(Modifier.weight(1f).fillMaxHeight()) {
-                        if (at * columns + i < count) PdfPage(r, at * columns + i, false)
+                        if (at * columns + i < count)
+                            PdfPage(r, at * columns + i, false) { fraction ->
+                                r.tap((i + fraction) / columns) { step ->
+                                    val target = pager.currentPage + step
+                                    if (target in 0 until total) {
+                                        scope.launch {
+                                            pager.animateScrollToPage(
+                                                target,
+                                                animationSpec = tween(260),
+                                            )
+                                        }
+                                        true
+                                    } else false
+                                }
+                            }
                     }
                 }
             }
@@ -516,7 +687,7 @@ private fun PdfView(r: Reading, two: Boolean) {
 }
 
 @Composable
-private fun PdfPage(r: Reading, index: Int, scroll: Boolean) {
+private fun PdfPage(r: Reading, index: Int, scroll: Boolean, tap: (Float) -> Unit) {
     val pdf = r.pdf!!
     BoxWithConstraints(
         Modifier.fillMaxWidth().then(if (scroll) Modifier else Modifier.fillMaxHeight()),
@@ -557,9 +728,9 @@ private fun PdfPage(r: Reading, index: Int, scroll: Boolean) {
                         translationY = shift.y
                     }
                     .transformable(state, canPan = { scale > 1f })
-                    .pointerInput(Unit) {
+                    .pointerInput(index, scroll) {
                         detectTapGestures(
-                            onTap = { r.chrome = !r.chrome },
+                            onTap = { tap(if (scale > 1f) .5f else it.x / size.width) },
                             onDoubleTap = {
                                 scale = if (scale == 1f) 2f else 1f
                                 shift = Offset.Zero
