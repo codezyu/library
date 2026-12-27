@@ -2,6 +2,12 @@
 
 Android 手机和平板的电子书客户端。应用 ID 为 `com.codezyu.library`，最低 Android 8.0。首个开发版本 0.1.0，支持 arm64-v8a 和 x86_64。
 
+## 下载 v0.1.0 开发预览版
+
+[加速下载 APK（线路一）](https://gh-proxy.com/https://github.com/codezyu/library/releases/download/v0.1.0/Library-0.1.0-debug.apk) · [加速下载 APK（线路二）](https://gh-proxy.org/https://github.com/codezyu/library/releases/download/v0.1.0/Library-0.1.0-debug.apk) · [GitHub 直连](https://github.com/codezyu/library/releases/download/v0.1.0/Library-0.1.0-debug.apk) · [SHA-256 校验文件](https://github.com/codezyu/library/releases/download/v0.1.0/Library-0.1.0-debug.apk.sha256)
+
+两条加速线路分别由第三方 gh-proxy.com 和 gh-proxy.org 提供。下载异常时可改用 GitHub 直连。[查看版本说明](https://github.com/codezyu/library/releases/tag/v0.1.0)
+
 ## 本地阅读
 
 默认打开书架。点右上角加号，选择本机 EPUB 或 PDF，可多选。应用复制文件到私有书库，按内容摘要去重。不同文件即使同名也单独保留位置、笔记和 AI 记录。长按书目可批量分类，更多菜单可分享、打开阅读助手或向 Kindle 发件。
