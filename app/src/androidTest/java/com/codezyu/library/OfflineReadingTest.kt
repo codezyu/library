@@ -73,8 +73,8 @@ class OfflineReadingTest {
         val requests = mutableListOf<String>()
         val ai =
             ReadingAI(app, book) { prompt ->
-                requests += prompt
-                if (prompt.startsWith("请逐章")) {
+                requests += prompt.user
+                if (requests.size == 1) {
                     started.countDown()
                     check(background.await(25, TimeUnit.SECONDS))
                     "已在后台归纳原文"
@@ -96,13 +96,13 @@ class OfflineReadingTest {
             val retry = mutableListOf<String>()
             val reopened =
                 ReadingAI(app, book) { prompt ->
-                    retry += prompt
+                    retry += prompt.user
                     "恢复完成"
                 }
             Assert.assertEquals("继续汇总", reopened.resumeLabel)
             Assert.assertTrue(reopened.summary!!.answer.contains("已在后台归纳原文"))
             reopened.start(true)
-            Assert.assertTrue(retry.single().startsWith("为《"))
+            Assert.assertTrue(retry.single().contains("已在后台归纳原文"))
             Assert.assertNull(reopened.resumeLabel)
             val finished = ReadingAI(app, book)
             Assert.assertNull(finished.resumeLabel)
@@ -130,7 +130,7 @@ class OfflineReadingTest {
             val requests = mutableListOf<String>()
             val ai =
                 ReadingAI(app, book) { prompt ->
-                    requests += prompt
+                    requests += prompt.user
                     "有人撑伞。[2] 无效编号[999]"
                 }
             ai.draft = "第二章有什么？"
@@ -152,6 +152,52 @@ class OfflineReadingTest {
             val folder = java.io.File(app.filesDir, "assistant/${book.id}")
             java.io.File(folder, "chat.json").delete()
             java.io.File(folder, "summary.json").delete()
+            folder.delete()
+        }
+    }
+
+    @Test
+    fun promptEditsReachRequestsWithoutChangingAnActiveRun() = runBlocking {
+        val book = app.library.ingest(sample().inputStream(), "editing.epub")
+        val saved = app.prompts.value
+        val custom = ReadingPrompts(PromptKind.entries.associateWith { "我的指令 " + it.key })
+        val requests = mutableListOf<ReadingRequest>()
+        try {
+            val ai =
+                ReadingAI(app, book) { request ->
+                    requests += request
+                    if (requests.size == 2) {
+                        app.prompts.save(
+                            custom.edited(PromptKind.SYSTEM, "").edited(PromptKind.OVERVIEW, "新汇总")
+                        )
+                    }
+                    "示例回答"
+                }
+            app.prompts.save(custom)
+            Assert.assertEquals(custom, PromptStore(app).value)
+            ai.draft = "伞是什么颜色？"
+            ai.start(false)
+            ai.start(true)
+            Assert.assertEquals(ai.status, 3, requests.size)
+            Assert.assertTrue(requests.all { it.system == "我的指令 system" })
+            Assert.assertTrue(requests[0].user.startsWith("我的指令 question"))
+            Assert.assertTrue(requests[0].user.contains("伞是什么颜色？"))
+            Assert.assertTrue(requests[0].user.contains("[2]"))
+            Assert.assertTrue(requests[1].user.startsWith("我的指令 section"))
+            Assert.assertTrue(requests[2].user.startsWith("我的指令 overview"))
+            Assert.assertEquals("", PromptStore(app).value[PromptKind.SYSTEM])
+            ai.start(true)
+            Assert.assertTrue(requests.last().user.startsWith("新汇总"))
+            Assert.assertEquals(1, requests.last().messages().length())
+        } finally {
+            app.prompts.save(saved)
+            app.file(book).delete()
+            val folder = File(app.filesDir, "assistant/${book.id}")
+            for (file in listOf("summary.json", "summary-progress.json", "chat.json")) File(
+                    folder,
+                    file,
+                )
+                .delete()
             folder.delete()
         }
     }

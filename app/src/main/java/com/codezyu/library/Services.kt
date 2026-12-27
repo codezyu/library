@@ -198,16 +198,8 @@ class GoService(val token: String, val model: String = "", val session: String =
             .objects()
             .filter { it.optString("type", "chat") == "chat" }
 
-    fun complete(prompt: String, effort: String): String {
-        val msgs =
-            JSONArray()
-                .put(
-                    JSONObject()
-                        .put("role", "system")
-                        .put("content", "你是中文阅读助手。只依据提供的书中资料作答，清晰区分书中事实与归纳。资料不足时明确说明。")
-                )
-                .put(JSONObject().put("role", "user").put("content", prompt))
-        val body = JSONObject().put("model", model).put("messages", msgs)
+    fun complete(message: ReadingRequest, effort: String): String {
+        val body = JSONObject().put("model", model).put("messages", message.messages())
         if (effort.isNotBlank()) body.put("reasoning_effort", effort)
         val result =
             jsonRequest("$GO/openai/v1/chat/completions", body.toString(), true) {

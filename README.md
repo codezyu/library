@@ -2,11 +2,11 @@
 
 Android 手机和平板的电子书客户端。应用 ID 为 `com.codezyu.library`，最低 Android 8.0，支持 arm64-v8a 和 x86_64。
 
-## 下载 v0.1.3 开发预览版
+## 下载 v0.1.4 开发预览版
 
-[加速下载 APK（线路一）](https://gh-proxy.com/https://github.com/codezyu/library/releases/download/v0.1.3/Library-0.1.3-debug.apk) · [加速下载 APK（线路二）](https://gh-proxy.org/https://github.com/codezyu/library/releases/download/v0.1.3/Library-0.1.3-debug.apk) · [GitHub 直连](https://github.com/codezyu/library/releases/download/v0.1.3/Library-0.1.3-debug.apk) · [SHA-256 校验文件](https://github.com/codezyu/library/releases/download/v0.1.3/Library-0.1.3-debug.apk.sha256)
+[加速下载 APK（线路一）](https://gh-proxy.com/https://github.com/codezyu/library/releases/download/v0.1.4/Library-0.1.4-debug.apk) · [加速下载 APK（线路二）](https://gh-proxy.org/https://github.com/codezyu/library/releases/download/v0.1.4/Library-0.1.4-debug.apk) · [GitHub 直连](https://github.com/codezyu/library/releases/download/v0.1.4/Library-0.1.4-debug.apk) · [SHA-256 校验文件](https://github.com/codezyu/library/releases/download/v0.1.4/Library-0.1.4-debug.apk.sha256)
 
-使用 v0.1.1 或 v0.1.2 的读者可以在「我的 → 应用更新」检查并安装。使用 v0.1.0 的读者请下载上面的 APK 覆盖安装一次，无需卸载。[查看版本说明](https://github.com/codezyu/library/releases/tag/v0.1.3)
+使用 v0.1.1 及以上版本的读者可以在「我的 → 应用更新」检查并安装。使用 v0.1.0 的读者请下载上面的 APK 覆盖安装一次，无需卸载。[查看版本说明](https://github.com/codezyu/library/releases/tag/v0.1.4)
 
 ## 应用内更新
 
@@ -26,6 +26,17 @@ EPUB 由 Readium 渲染，PDF 用 Android PdfRenderer 显示，用 PDFBox 提取
 - **Kindle**　配置已获亚马逊认可的发件地址、SMTP 主机、端口、授权码及 Kindle 接收地址。测试邮件和实际投递均由用户主动发起。邮件服务接受请求后仍需到 Kindle 查看是否入库。
 - **AI 阅读助手**　「我的 → AI 阅读助手」使用个人 OpenCode Go API Key 获取并选择模型。请先确认订阅适用范围及额度。主动提问会发送问题、近期对话和候选段落，总结可能分批提交全书可提取的文字。摘要和对话记录保留在本地。总结时可切换到其他应用，完成的每一段会保存。连接中断或应用被系统结束后，回到同一本书的「全书摘要」，点击「继续总结」或「继续汇总」。v0.1.2 及更早版本未落盘的分段无法恢复。图片、扫描页未进行 OCR 或多模态分析。
 - 仅处理有权使用的图书。无需联网账号即可导入和阅读本地文件。
+
+## 编辑 AI 提示词
+
+在「我的 → AI 阅读助手 → 编辑提示词」或阅读器的「助手 → 提示词」打开同一份设置。提示词保存在本机，所有书共用，编辑后点「保存」生效。点「取消」会放弃本次修改，无需填写 API Key 即可编辑。
+
+- **快捷提问**每行一个，点选后填入输入框，可再修改后发送。清空并保存即可隐藏。
+- **系统提示**用于问答和总结。清空后不发送系统消息。
+- **书籍问答**会附上书名、近期对话、编号原文和本次问题。若希望保留原文跳转，请在提示词里让模型用 [1] 这样的编号标明出处。
+- **分段归纳、中间合并、全书汇总**分别控制摘要三个步骤。书中原文和各阶段的归纳结果会自动附上，无需手写占位符。
+
+进行中的任务沿用启动时的提示词。中断后继续总结会保留已完成的分段，尚未完成的步骤使用再次启动时的设置。
 
 ## 构建
 

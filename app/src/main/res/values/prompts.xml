@@ -1,0 +1,9 @@
+<resources>
+    <!-- Initial editor contents. A saved empty field intentionally stays empty. -->
+    <string name="prompt_system">你是中文阅读助手。只依据提供的书中资料作答，清晰区分书中事实与归纳。资料不足时明确说明。</string>
+    <string name="prompt_question">仅依据以下原文回答。每个有依据的结论后写单个原文编号，如 [1]。找不到依据就明确说明。不要使用历史回答的编号。</string>
+    <string name="prompt_section">请逐章归纳下列书中片段，保留章节名称与关键细节，整段不超过 400 字，不输出引用编号。</string>
+    <string name="prompt_merge">压缩为不超过 350 字的要点，保留原文线索。</string>
+    <string name="prompt_overview">撰写概览和核心要点，限以下资料，不补充未覆盖章节。纯文本，不要编号引用。</string>
+    <string name="prompt_quick">全书的核心观点是什么？\n作者在结尾如何回应开篇？</string>
+</resources>

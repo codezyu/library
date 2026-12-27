@@ -87,7 +87,7 @@ fun cited(answer: String, sources: List<Passage>) =
 class ReadingAI(
     val app: LibraryApp,
     val book: Book,
-    private val completion: ((String) -> String)? = null,
+    private val completion: ((ReadingRequest) -> String)? = null,
 ) {
     private val dir = File(app.filesDir, "assistant/${book.id}").apply { mkdirs() }
     private val history = File(dir, "chat.json")
@@ -121,6 +121,8 @@ class ReadingAI(
         running = true
         status = "正在提取本书文字…"
         val question = draft.trim()
+        // Keep a single set of instructions throughout this run, even if edited mid-summary.
+        val prompts = app.prompts.value
         try {
             val result =
                 withContext(Dispatchers.IO) {
@@ -137,7 +139,8 @@ class ReadingAI(
                         coverage += "\n未提取文字：${data.missing.joinToString("、")}"
                     suspend fun call(prompt: String): String {
                         currentCoroutineContext().ensureActive()
-                        return completion?.invoke(prompt) ?: go.complete(prompt, effort)
+                        val request = ReadingRequest(prompts[PromptKind.SYSTEM], prompt)
+                        return completion?.invoke(request) ?: go.complete(request, effort)
                     }
                     if (summarize) {
                         SummaryDraft(work)
@@ -147,6 +150,7 @@ class ReadingAI(
                                 budget,
                                 coverage,
                                 data.missing.isNotEmpty(),
+                                prompts,
                                 progress = { message ->
                                     withContext(Dispatchers.Main) { status = message }
                                 },
@@ -195,9 +199,7 @@ class ReadingAI(
                             }
                         withContext(Dispatchers.Main) { status = "正在核对 ${chosen.size} 段原文…" }
                         val text =
-                            call(
-                                "本书《${book.title}》。仅依据以下原文回答。每个有依据的结论后写单个原文编号，如 [1]。找不到依据就明确说明。不要使用历史回答的编号。\n近期对话：$context\n本次原文：\n${numbered(chosen)}\n问题：$question"
-                            )
+                            call(prompts.question(book.title, context, numbered(chosen), question))
                         val ids = cited(text, chosen)
                         val answer =
                             cite.replace(text) { m ->
@@ -247,6 +249,13 @@ class ReadingAI(
 fun Assistant(r: Reading, wide: Boolean, modifier: Modifier) {
     val ai = r.ai
     val app = r.app
+    val questions = app.prompts.value.questions
+    var editingPrompts by remember { mutableStateOf(false) }
+    if (editingPrompts) {
+        PromptEditor(if (ai.tab == 0) PromptKind.QUICK else PromptKind.OVERVIEW) {
+            editingPrompts = false
+        }
+    }
     var confirm by remember { mutableStateOf<Boolean?>(null) }
     val list = rememberScrollState()
     fun submit(sum: Boolean) {
@@ -277,6 +286,7 @@ fun Assistant(r: Reading, wide: Boolean, modifier: Modifier) {
                 fontSize = 17.sp,
                 fontWeight = FontWeight.Bold,
             )
+            TextButton(onClick = { editingPrompts = true }) { Text("提示词") }
             if (!wide)
                 Action(
                     if (r.full) Icons.Outlined.FullscreenExit else Icons.Outlined.Fullscreen,
@@ -304,7 +314,7 @@ fun Assistant(r: Reading, wide: Boolean, modifier: Modifier) {
                     color = Muted,
                 )
                 if (ai.tab == 0)
-                    for (q in listOf("全书的核心观点是什么？", "作者在结尾如何回应开篇？")) {
+                    for (q in questions) {
                         Text(
                             q,
                             Modifier.clickable { ai.draft = q }.padding(vertical = 6.dp),
@@ -368,6 +378,25 @@ fun Assistant(r: Reading, wide: Boolean, modifier: Modifier) {
                 Modifier.fillMaxWidth().padding(top = 6.dp),
                 placeholder = { Text("针对本书提问…") },
                 maxLines = 3,
+                leadingIcon =
+                    if (ai.chats.isEmpty() || questions.isEmpty()) null
+                    else {
+                        {
+                            var choosing by remember { mutableStateOf(false) }
+                            Box {
+                                Action(Icons.Outlined.ChatBubbleOutline, "快捷提问") { choosing = true }
+                                DropdownMenu(choosing, { choosing = false }) {
+                                    for (q in questions) DropdownMenuItem(
+                                        text = { Text(q) },
+                                        onClick = {
+                                            ai.draft = q
+                                            choosing = false
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    },
                 trailingIcon = {
                     IconButton({ submit(false) }, enabled = !ai.running && ai.draft.isNotBlank()) {
                         Icon(Icons.Outlined.ArrowUpward, "发送")

@@ -253,12 +253,20 @@ fun Accounts() {
 fun GoSettings() {
     val app = Ctx.current
     val scope = rememberCoroutineScope()
+    var editingPrompts by remember { mutableStateOf(false) }
+    if (editingPrompts) PromptEditor(PromptKind.SYSTEM) { editingPrompts = false }
     var token by remember { mutableStateOf(app.secret("go")) }
     var model by remember { mutableStateOf(app.get("model")) }
     var effort by remember { mutableStateOf(app.get("effort")) }
     var models by remember { mutableStateOf(emptyList<JSONObject>()) }
     var msg by remember { mutableStateOf("") }
-    Text("OpenCode Go", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text("OpenCode Go", Modifier.weight(1f), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        TextButton(onClick = { editingPrompts = true }) {
+            Icon(Icons.Outlined.Edit, null, Modifier.size(16.dp))
+            Text(" 编辑提示词")
+        }
+    }
     Text("用于全书摘要和带出处的问答。云端请求会使用账号额度。Go 主要面向编程代理，请先确认订阅适用范围。", fontSize = 13.sp, color = Muted)
     Field("API Key", token, true) { token = it }
     Field("模型 ID", model) {

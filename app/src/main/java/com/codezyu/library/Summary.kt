@@ -74,6 +74,7 @@ internal class SummaryDraft(private val file: File) {
         budget: Int,
         coverage: String,
         missing: Boolean,
+        prompts: ReadingPrompts,
         progress: suspend (String) -> Unit,
         call: suspend (String) -> String,
     ): Exchange {
@@ -95,7 +96,7 @@ internal class SummaryDraft(private val file: File) {
         for (i in complete until count) {
             currentCoroutineContext().ensureActive()
             progress("正在归纳 ${i+1} / $count 段 · 已保存 $complete 段")
-            val text = call("请逐章归纳下列书中片段，保留章节名称与关键细节，整段不超过 400 字，不输出引用编号。\n" + texts[i])
+            val text = call(prompts.withMaterial(PromptKind.SECTION, texts[i]))
             check(text.isNotBlank()) { "未返回归纳内容" }
             parts.put(JSONObject().put("key", keys[i]).put("note", "${range(batches[i])}\n$text"))
             persist()
@@ -111,7 +112,7 @@ internal class SummaryDraft(private val file: File) {
                         val id = key(part)
                         if (reductions.has(id)) return@mapIndexed reductions.getString(id)
                         progress("正在合并 ${i+1} / ${pieces.size} 组 · 已保存 $count 段")
-                        val short = call("压缩为不超过 350 字的要点，保留原文线索：\n$part")
+                        val short = call(prompts.withMaterial(PromptKind.MERGE, part))
                         // Leave room for the separator so every merge pass reduces the input.
                         check(short.isNotBlank() && short.length + 1 < part.length) { "当前模型未能压缩摘要" }
                         reductions.put(id, short)
@@ -121,7 +122,7 @@ internal class SummaryDraft(private val file: File) {
                     .joinToString("\n")
         }
         progress("正在汇总全书 · 已保存 $count 段")
-        val overview = call("为《$title》撰写概览和核心要点，限以下资料，不补充未覆盖章节。纯文本，不要编号引用。\n$input")
+        val overview = call(prompts.withMaterial(PromptKind.OVERVIEW, "书名：《$title》\n$input"))
         check(overview.isNotBlank()) { "未返回汇总内容" }
         return Exchange(
             if (missing) "部分摘要" else "全书摘要",

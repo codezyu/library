@@ -13,12 +13,13 @@ class ReadingProgressTest {
         get() = File(folder.root, "summary-progress.json")
 
     private val lines = (1..3).map { Passage("第${it}章", "原文$it" + "字".repeat(94), "ch$it") }
+    private val prompts = ReadingPrompts(PromptKind.entries.associateWith { it.key })
 
     private suspend fun summarize(
         contents: List<Passage> = lines,
         budget: Int = 160,
         call: (String) -> String,
-    ) = SummaryDraft(file).build("试读", contents, budget, "有文字", false, {}, { call(it) })
+    ) = SummaryDraft(file).build("试读", contents, budget, "有文字", false, prompts, {}, { call(it) })
 
     @Test
     fun interruptionDoesNotResubmitFinishedChapters() = runBlocking {
@@ -60,7 +61,7 @@ class ReadingProgressTest {
         val failure =
             runCatching {
                     summarize {
-                        if (it.startsWith("为《")) throw SocketTimeoutException() else "已经完成"
+                        if (it.startsWith("overview")) throw SocketTimeoutException() else "已经完成"
                     }
                 }
                 .exceptionOrNull()
@@ -71,7 +72,7 @@ class ReadingProgressTest {
             retry += it
             "全书概览"
         }
-        Assert.assertTrue(retry.single().startsWith("为《"))
+        Assert.assertTrue(retry.single().startsWith("overview"))
     }
 
     @Test
@@ -82,20 +83,20 @@ class ReadingProgressTest {
             summarize(n, 1100) {
                 prompts += it
                 when {
-                    it.startsWith("请逐章") -> "段".repeat(390)
-                    it.startsWith("压缩") -> "压缩结果"
+                    it.startsWith("section") -> "段".repeat(390)
+                    it.startsWith("merge") -> "压缩结果"
                     else -> throw SocketException("Connection aborted")
                 }
             }
         }
         Assert.assertTrue(result.isFailure)
-        Assert.assertTrue(prompts.count { it.startsWith("压缩") } >= 2)
+        Assert.assertTrue(prompts.count { it.startsWith("merge") } >= 2)
         val retry = mutableListOf<String>()
         summarize(n, 1100) {
             retry += it
             "汇总完成"
         }
-        Assert.assertTrue(retry.single().startsWith("为《"))
+        Assert.assertTrue(retry.single().startsWith("overview"))
     }
 
     @Test
@@ -121,7 +122,7 @@ class ReadingProgressTest {
             calls += it
             "完成"
         }
-        Assert.assertEquals(3, calls.count { it.startsWith("请逐章") })
+        Assert.assertEquals(3, calls.count { it.startsWith("section") })
     }
 
     @Test

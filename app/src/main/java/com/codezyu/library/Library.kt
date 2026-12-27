@@ -87,6 +87,7 @@ class LibraryApp : Application() {
     val books = mutableStateListOf<Book>()
     // Only running summaries are retained when the reader is closed.
     internal val summaries = mutableMapOf<String, ReadingAI>()
+    val prompts by lazy { PromptStore(this) }
     val library by lazy { LibraryEngine(this) }
     val updates by lazy { AppUpdates(this) }
     var notice by mutableStateOf("")
