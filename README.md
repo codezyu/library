@@ -2,11 +2,11 @@
 
 Android 手机和平板的电子书客户端。应用 ID 为 `com.codezyu.library`，最低 Android 8.0，支持 arm64-v8a 和 x86_64。
 
-## 下载 v0.1.1 开发预览版
+## 下载 v0.1.2 开发预览版
 
-[加速下载 APK（线路一）](https://gh-proxy.com/https://github.com/codezyu/library/releases/download/v0.1.1/Library-0.1.1-debug.apk) · [加速下载 APK（线路二）](https://gh-proxy.org/https://github.com/codezyu/library/releases/download/v0.1.1/Library-0.1.1-debug.apk) · [GitHub 直连](https://github.com/codezyu/library/releases/download/v0.1.1/Library-0.1.1-debug.apk) · [SHA-256 校验文件](https://github.com/codezyu/library/releases/download/v0.1.1/Library-0.1.1-debug.apk.sha256)
+[加速下载 APK（线路一）](https://gh-proxy.com/https://github.com/codezyu/library/releases/download/v0.1.2/Library-0.1.2-debug.apk) · [加速下载 APK（线路二）](https://gh-proxy.org/https://github.com/codezyu/library/releases/download/v0.1.2/Library-0.1.2-debug.apk) · [GitHub 直连](https://github.com/codezyu/library/releases/download/v0.1.2/Library-0.1.2-debug.apk) · [SHA-256 校验文件](https://github.com/codezyu/library/releases/download/v0.1.2/Library-0.1.2-debug.apk.sha256)
 
-使用 v0.1.0 的读者请先下载上面的 APK 覆盖安装一次，保留本地书架和阅读进度。[查看版本说明](https://github.com/codezyu/library/releases/tag/v0.1.1)
+使用 v0.1.1 的读者可以在「我的 → 应用更新」检查并安装。使用 v0.1.0 的读者请下载上面的 APK 覆盖安装一次，无需卸载。[查看版本说明](https://github.com/codezyu/library/releases/tag/v0.1.2)
 
 ## 应用内更新
 

@@ -1,5 +1,6 @@
 <resources>
     <string name="app_name">图书馆</string>
+    <color name="library_icon_background">#19312F</color>
     <item name="epub_host" type="id"/>
     <style name="LibraryTheme" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowLightStatusBar">true</item>
