@@ -11,6 +11,7 @@ import android.os.ParcelFileDescriptor
 import android.view.ActionMode
 import android.view.Menu
 import android.view.MenuItem
+import android.view.ViewConfiguration
 import android.view.ViewTreeObserver
 import android.view.animation.DecelerateInterpolator
 import androidx.activity.compose.BackHandler
@@ -599,6 +600,8 @@ private fun EpubView(r: Reading, two: Boolean) {
                     paginationListener = boundaries,
                     configuration =
                         EpubNavigatorFragment.Configuration(
+                            // Readium also treats short diagonal scrolls as chapter swipes.
+                            disablePageTurnsWhileScrolling = true,
                             selectionActionModeCallback = callback,
                             shouldApplyInsetsPadding = false,
                         ),
@@ -622,8 +625,42 @@ private fun EpubView(r: Reading, two: Boolean) {
                 r.epub = frag
                 frag.addInputListener(
                     object : InputListener {
+                        private val swipe =
+                            ChapterSwipe(ViewConfiguration.get(container.context).scaledTouchSlop)
+
+                        private val scrolling
+                            get() = !r.fixed && frag.settings.value.scroll
+
+                        // Disabling Readium's scroll-mode swipes also disables goForward/Backward.
+                        private fun changeChapter(step: Int): Boolean {
+                            val pub = r.pub!!
+                            val href = frag.currentLocator.value.href.removeFragment()
+                            val index = pub.readingOrder.indexOfFirstWithHref(href) ?: return false
+                            val link = pub.readingOrder.getOrNull(index + step) ?: return false
+                            val target = pub.locatorFromLink(link) ?: return false
+                            return frag.go(
+                                if (step < 0) target.copyWithLocations(progression = 1.0)
+                                else target,
+                                animated = true,
+                            )
+                        }
+
+                        override fun onDrag(event: DragEvent): Boolean {
+                            if (!scrolling) return false
+                            val step =
+                                swipe.step(
+                                    event.type,
+                                    event.offset.x,
+                                    event.offset.y,
+                                    container.width,
+                                    frag.settings.value.readingProgression == ReadingProgression.RTL,
+                                )
+                            return step != 0 && changeChapter(step)
+                        }
+
                         override fun onTap(event: TapEvent): Boolean {
                             r.tap(event.point.x / container.width) { step ->
+                                if (scrolling) return@tap changeChapter(step)
                                 val next = step > 0
                                 val inside =
                                     if (next) boundaries.nextInChapter

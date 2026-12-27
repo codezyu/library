@@ -2,11 +2,11 @@
 
 Android 手机和平板的电子书客户端。应用 ID 为 `com.codezyu.library`，最低 Android 8.0，支持 arm64-v8a 和 x86_64。
 
-## 下载 v0.1.5 开发预览版
+## 下载 v0.1.6 开发预览版
 
-[加速下载 APK（线路一）](https://gh-proxy.com/https://github.com/codezyu/library/releases/download/v0.1.5/Library-0.1.5-debug.apk) · [加速下载 APK（线路二）](https://gh-proxy.org/https://github.com/codezyu/library/releases/download/v0.1.5/Library-0.1.5-debug.apk) · [GitHub 直连](https://github.com/codezyu/library/releases/download/v0.1.5/Library-0.1.5-debug.apk) · [SHA-256 校验文件](https://github.com/codezyu/library/releases/download/v0.1.5/Library-0.1.5-debug.apk.sha256)
+[加速下载 APK（线路一）](https://gh-proxy.com/https://github.com/codezyu/library/releases/download/v0.1.6/Library-0.1.6-debug.apk) · [加速下载 APK（线路二）](https://gh-proxy.org/https://github.com/codezyu/library/releases/download/v0.1.6/Library-0.1.6-debug.apk) · [GitHub 直连](https://github.com/codezyu/library/releases/download/v0.1.6/Library-0.1.6-debug.apk) · [SHA-256 校验文件](https://github.com/codezyu/library/releases/download/v0.1.6/Library-0.1.6-debug.apk.sha256)
 
-使用 v0.1.1 及以上版本的读者可以在「我的 → 应用更新」检查并安装。使用 v0.1.0 的读者请下载上面的 APK 覆盖安装一次，无需卸载。[查看版本说明](https://github.com/codezyu/library/releases/tag/v0.1.5)
+使用 v0.1.1 及以上版本的读者可以在「我的 → 应用更新」检查并安装。使用 v0.1.0 的读者请下载上面的 APK 覆盖安装一次，无需卸载。[查看版本说明](https://github.com/codezyu/library/releases/tag/v0.1.6)
 
 ## 应用内更新
 
@@ -19,6 +19,8 @@ Android 手机和平板的电子书客户端。应用 ID 为 `com.codezyu.librar
 默认打开书架。点右上角加号，选择本机 EPUB 或 PDF，可多选。应用复制文件到私有书库，按内容摘要去重。不同文件即使同名也单独保留位置、笔记和 AI 记录。按最近阅读排序时，最近打开的在读书目会显示「继续阅读」，可查看所在章节或 PDF 页码。长按书目可批量分类，更多菜单可分享、打开阅读助手或向 Kindle 发件。
 
 EPUB 由 Readium 渲染，PDF 用 Android PdfRenderer 显示，用 PDFBox 提取文字。打开图书后默认全屏阅读，轻点页面中间显示或收起工具栏。屏幕边缘滑动可临时呼出系统栏。点按左、右侧分别向前后翻页，短暂显示翻页方向。工具栏可直接进入目录、进度、排版和助手，夜间阅读时工具栏也随之变暗。也可以滑动翻页、用目录或阅读进度跳转。流式 EPUB 可调整排版，固定版式保留原页。阅读设置可单独保存，也可设为本机或分类默认。
+
+在流式 EPUB 的「纵向滚动」模式下，上下滑动时手指稍微偏向一侧不会换章。要换章，可以向左或向右滑动一段距离，也可以轻点页面两侧。
 
 ## 联网功能
 
