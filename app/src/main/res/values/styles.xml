@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">图书馆</string>
+    <item name="epub_host" type="id"/>
+    <style name="LibraryTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowBackground">#FCFBF8</item>
+        <item name="android:colorAccent">#8C4032</item>
+        <item name="android:navigationBarColor">#FCFBF8</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+</resources>
