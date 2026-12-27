@@ -44,6 +44,7 @@ fun Profile() {
                 Triple("Kindle 推送", Icons.Outlined.SendToMobile, app.get("to").ifBlank { "未设置" }),
                 Triple("AI 阅读助手", Icons.Outlined.AutoAwesome, "OpenCode Go"),
                 Triple("阅读与外观", Icons.Outlined.TextFields, "启动页与阅读偏好"),
+                Triple("应用更新", Icons.Outlined.SystemUpdate, "当前版本 v${BuildConfig.VERSION_NAME}"),
             )
         entries.forEach { (s, i, label) ->
             ListItem(
@@ -54,7 +55,6 @@ fun Profile() {
                 modifier = Modifier.clickable { nav.preferences = s },
             )
         }
-        Text("图书馆  0.1.0", Modifier.padding(24.dp), color = Muted, fontSize = 12.sp)
     }
 }
 
@@ -78,6 +78,7 @@ fun SettingsPage(page: String) {
                 "AI 阅读助手" -> GoSettings()
                 "Kindle 推送" -> MailSettings()
                 "下载管理" -> Downloads()
+                "应用更新" -> UpdatePage()
                 else -> {
                     var home by remember { mutableIntStateOf(app.get("home", "1").toInt()) }
                     Text("启动时打开")

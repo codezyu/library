@@ -86,6 +86,7 @@ class LibraryApp : Application() {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val books = mutableStateListOf<Book>()
     val library by lazy { LibraryEngine(this) }
+    val updates by lazy { AppUpdates(this) }
     var notice by mutableStateOf("")
     var busy by mutableIntStateOf(0)
 

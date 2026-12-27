@@ -1,12 +1,18 @@
 # 图书馆
 
-Android 手机和平板的电子书客户端。应用 ID 为 `com.codezyu.library`，最低 Android 8.0。首个开发版本 0.1.0，支持 arm64-v8a 和 x86_64。
+Android 手机和平板的电子书客户端。应用 ID 为 `com.codezyu.library`，最低 Android 8.0，支持 arm64-v8a 和 x86_64。
 
-## 下载 v0.1.0 开发预览版
+## 下载 v0.1.1 开发预览版
 
-[加速下载 APK（线路一）](https://gh-proxy.com/https://github.com/codezyu/library/releases/download/v0.1.0/Library-0.1.0-debug.apk) · [加速下载 APK（线路二）](https://gh-proxy.org/https://github.com/codezyu/library/releases/download/v0.1.0/Library-0.1.0-debug.apk) · [GitHub 直连](https://github.com/codezyu/library/releases/download/v0.1.0/Library-0.1.0-debug.apk) · [SHA-256 校验文件](https://github.com/codezyu/library/releases/download/v0.1.0/Library-0.1.0-debug.apk.sha256)
+[加速下载 APK（线路一）](https://gh-proxy.com/https://github.com/codezyu/library/releases/download/v0.1.1/Library-0.1.1-debug.apk) · [加速下载 APK（线路二）](https://gh-proxy.org/https://github.com/codezyu/library/releases/download/v0.1.1/Library-0.1.1-debug.apk) · [GitHub 直连](https://github.com/codezyu/library/releases/download/v0.1.1/Library-0.1.1-debug.apk) · [SHA-256 校验文件](https://github.com/codezyu/library/releases/download/v0.1.1/Library-0.1.1-debug.apk.sha256)
 
-两条加速线路分别由第三方 gh-proxy.com 和 gh-proxy.org 提供。下载异常时可改用 GitHub 直连。[查看版本说明](https://github.com/codezyu/library/releases/tag/v0.1.0)
+使用 v0.1.0 的读者请先下载上面的 APK 覆盖安装一次，保留本地书架和阅读进度。[查看版本说明](https://github.com/codezyu/library/releases/tag/v0.1.1)
+
+## 应用内更新
+
+从 v0.1.1 起，在「我的 → 应用更新 → 检查更新」手动检查 GitHub 的正式版和预发布版。可选「加速下载」或「GitHub 直连下载」。加速下载先走 gh-proxy.com，失败时依次尝试 gh-proxy.org 和 GitHub。两条第三方镜像只用于获取公开 APK，直连下载不经过镜像。
+
+应用会按 GitHub 发布信息核对文件大小、SHA-256，再比对包名、版本和签名。点「安装更新」后按系统提示确认安装。首次安装更新时，Android 可能会要求允许「图书馆」安装应用。自行编译的 APK 需要使用同一签名才能覆盖升级。
 
 ## 本地阅读
 
