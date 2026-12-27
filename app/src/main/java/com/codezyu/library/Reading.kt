@@ -68,6 +68,9 @@ fun String.locator() = takeIf { it.startsWith("{") }?.let { Locator.fromJSON(JSO
 
 fun List<Link>.flatToc(): List<Link> = flatMap { listOf(it) + it.children.flatToc() }
 
+internal val readingColors =
+    listOf(Color.White, Color(0xfff7f3e9), Color(0xff202120), Color(0xffe4eedf))
+
 class Reading(val app: LibraryApp, val book: Book, val device: String) {
     val id = book.id
     val ai by lazy { app.summaries[id] ?: ReadingAI(app, book) }
@@ -99,7 +102,7 @@ class Reading(val app: LibraryApp, val book: Book, val device: String) {
         get() = opts.optInt("tone", 1)
 
     val pageColor
-        get() = listOf(Color.White, Color(0xfff7f3e9), Color(0xff202120), Color(0xffe4eedf))[tone]
+        get() = readingColors[tone]
 
     fun loadSettings() =
         JSONObject(
@@ -205,7 +208,7 @@ private fun BoxScope.TurnFeedback(r: Reading) {
                 alpha = (1f - abs(phase.value - 1f)).coerceIn(0f, 1f)
                 translationX = cue.step * (1f - phase.value) * 20.dp.toPx()
             }
-            .background(Ink.copy(alpha = .83f), RoundedCornerShape(18.dp))
+            .background(Color(0xff182621).copy(alpha = .87f), RoundedCornerShape(18.dp))
             .padding(horizontal = 10.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -320,6 +323,29 @@ fun Reader(b: Book, close: () -> Unit) {
         }
         return
     }
+    val night = r.tone == 2
+    val window = (LocalContext.current as FragmentActivity).window
+    DisposableEffect(window, night) {
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        val status = controller.isAppearanceLightStatusBars
+        val navigation = controller.isAppearanceLightNavigationBars
+        controller.isAppearanceLightStatusBars = !night
+        controller.isAppearanceLightNavigationBars = !night
+        onDispose {
+            controller.isAppearanceLightStatusBars = status
+            controller.isAppearanceLightNavigationBars = navigation
+        }
+    }
+    LibraryTheme(dark = night) {
+        CompositionLocalProvider(LocalContentColor provides Ink) { ReaderBody(r, close) }
+    }
+}
+
+@Composable
+private fun ReaderBody(r: Reading, close: () -> Unit) {
+    val b = r.book
+    val app = r.app
+    val nav = Nav.current
     val immersive = !r.chrome && !r.assistant && r.panel.isEmpty() && r.note == null
     if (immersive) ImmersiveReading()
     BoxWithConstraints(
@@ -343,13 +369,25 @@ fun Reader(b: Book, close: () -> Unit) {
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Action(Icons.AutoMirrored.Outlined.ArrowBack, "回到书架", close)
-                        Text(
-                            b.title,
-                            Modifier.weight(1f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            fontWeight = FontWeight.Medium,
-                        )
+                        val location = remember(r.current) { readingLocation(b, r.current) }
+                        Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+                            Text(
+                                b.title,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 16.sp,
+                            )
+                            if (location.isNotBlank())
+                                Text(
+                                    location,
+                                    color = Muted,
+                                    fontSize = 12.sp,
+                                    lineHeight = 17.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                        }
                         Action(Icons.Outlined.Search, "全文检索") { r.panel = "全文检索" }
                         Action(Icons.Outlined.BookmarkBorder, "添加书签") {
                             r.mark(Passage("阅读进度 ${r.percent}%", "书签", r.current))
@@ -370,41 +408,7 @@ fun Reader(b: Book, close: () -> Unit) {
                             Text("返回助手")
                         }
                 }
-                if (r.chrome) {
-                    Row(
-                        Modifier.fillMaxWidth().background(Paper),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceAround,
-                    ) {
-                        Action(Icons.AutoMirrored.Outlined.List, "目录与笔记") { r.panel = "目录" }
-                        if (r.before != null)
-                            TextButton({
-                                val p = r.before!!
-                                r.before = null
-                                r.jump(p)
-                            }) {
-                                Text("回到原处")
-                            }
-                        else
-                            Text(
-                                "${r.percent}%",
-                                fontSize = 13.sp,
-                                color = Muted,
-                                modifier = Modifier.clickable { r.panel = "进度" }.padding(8.dp),
-                            )
-                        TextButton({ r.panel = "排版" }) {
-                            Text(if (r.fixed) "版式" else "Aa", fontSize = 17.sp)
-                        }
-                        TextButton({
-                            r.peek = false
-                            r.assistant = !r.assistant
-                            r.full = false
-                        }) {
-                            Icon(Icons.Outlined.AutoAwesome, null, Modifier.size(16.dp))
-                            Text(" 助手")
-                        }
-                    }
-                }
+                if (r.chrome) ReaderTools(r)
             }
             if (sidebar) VerticalDivider()
             if (sidebar) Assistant(r, true, Modifier.width(panelWidth).fillMaxHeight())
@@ -448,6 +452,86 @@ fun Reader(b: Book, close: () -> Unit) {
                     }
                 },
             )
+        }
+    }
+}
+
+@Composable
+private fun ReaderTools(r: Reading) {
+    Column(Modifier.fillMaxWidth().background(Paper)) {
+        ProgressRule(r.percent, Modifier.fillMaxWidth())
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            @Composable
+            fun RowScope.control(
+                label: String,
+                description: String,
+                active: Boolean = false,
+                icon: @Composable () -> Unit,
+                click: () -> Unit,
+            ) {
+                Column(
+                    Modifier.weight(1f)
+                        .clickable(onClickLabel = description, onClick = click)
+                        .padding(vertical = 9.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    CompositionLocalProvider(
+                        LocalContentColor provides if (active) Accent else Ink
+                    ) {
+                        Box(Modifier.height(25.dp), contentAlignment = Alignment.Center) { icon() }
+                        Text(
+                            label,
+                            fontSize = 12.sp,
+                            lineHeight = 18.sp,
+                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                        )
+                    }
+                }
+            }
+            control("目录", "目录与笔记", icon = { Icon(Icons.AutoMirrored.Outlined.List, null) }) {
+                r.panel = "目录"
+            }
+            if (r.before != null)
+                control(
+                    "回到原处",
+                    "回到原处",
+                    active = true,
+                    icon = { Icon(Icons.AutoMirrored.Outlined.ArrowBack, null) },
+                ) {
+                    val p = r.before ?: return@control
+                    r.before = null
+                    r.jump(p)
+                }
+            else
+                control(
+                    "进度",
+                    "阅读进度",
+                    icon = {
+                        Text("${r.percent}%", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    },
+                ) {
+                    r.panel = "进度"
+                }
+            control(
+                if (r.fixed) "版式" else "排版",
+                "阅读偏好",
+                icon = {
+                    if (r.fixed) Icon(Icons.Outlined.AutoStories, null)
+                    else Text("Aa", fontSize = 20.sp, fontWeight = FontWeight.Medium)
+                },
+            ) {
+                r.panel = "排版"
+            }
+            control(
+                "助手",
+                "AI 阅读助手",
+                active = r.assistant,
+                icon = { Icon(Icons.Outlined.AutoAwesome, null, Modifier.size(21.dp)) },
+            ) {
+                r.peek = false
+                r.assistant = !r.assistant
+                r.full = false
+            }
         }
     }
 }

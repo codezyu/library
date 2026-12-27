@@ -9,14 +9,13 @@ import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.ViewList
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
@@ -123,19 +122,7 @@ private fun RemoteCover(b: RemoteBook, w: Int) {
                             .getOrNull()
                     }
         }
-    Box(
-        Modifier.width(w.dp).aspectRatio(.69f).clip(RoundedCornerShape(3.dp)).background(Buff),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (image != null)
-            Image(
-                image!!.asImageBitmap(),
-                null,
-                Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop,
-            )
-        else Icon(Icons.Outlined.MenuBook, null, tint = Muted)
-    }
+    BookArtwork(image, b.title, b.author, b.ref, w)
 }
 
 @Composable
@@ -159,9 +146,11 @@ fun SearchPage() {
             if (wide || s.selected == null)
                 Column(Modifier.weight(1f).fillMaxHeight()) {
                     Heading("找书") {
-                        Action(Icons.Outlined.Tune, "搜索条件") { s.filters = !s.filters }
+                        if (s.mode == 0)
+                            Action(Icons.Outlined.Tune, "搜索条件") { s.filters = !s.filters }
                         Action(
-                            if (s.grid) Icons.Outlined.ViewList else Icons.Outlined.GridView,
+                            if (s.grid) Icons.AutoMirrored.Outlined.ViewList
+                            else Icons.Outlined.GridView,
                             "列表或网格",
                         ) {
                             s.grid = !s.grid
@@ -169,7 +158,7 @@ fun SearchPage() {
                         Action(Icons.Outlined.Download, "下载管理") { nav.preferences = "下载管理" }
                     }
                     Row(Modifier.padding(horizontal = 16.dp)) {
-                        Choices(listOf("搜索", "云端收藏", "下载记录"), s.mode) {
+                        LibraryTabs(listOf("搜索", "云端收藏", "下载记录"), s.mode) {
                             if (!s.loading) {
                                 s.mode = it
                                 s.results = emptyList()
@@ -180,7 +169,9 @@ fun SearchPage() {
                             }
                         }
                     }
+                    HorizontalDivider()
                     if (s.mode == 0) {
+                        Spacer(Modifier.height(6.dp))
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.padding(end = 8.dp),
@@ -188,7 +179,15 @@ fun SearchPage() {
                             Box(Modifier.weight(1f)) {
                                 InlineSearch(s.q, "书名、作者、ISBN、出版社", { s.q = it }) { submit() }
                             }
-                            TextButton({ submit() }, enabled = !s.loading) { Text("搜索") }
+                            Button(
+                                { submit() },
+                                enabled = !s.loading && s.q.isNotBlank(),
+                                shape = RoundedCornerShape(11.dp),
+                                contentPadding = PaddingValues(horizontal = 14.dp),
+                                modifier = Modifier.heightIn(min = 56.dp).padding(end = 8.dp),
+                            ) {
+                                Text("搜索")
+                            }
                         }
                     }
                     if (s.filters && s.mode == 0)
@@ -212,14 +211,46 @@ fun SearchPage() {
                         }
                     if (s.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
                     if (s.message.isNotBlank())
-                        Text(s.message, Modifier.padding(16.dp), color = Red)
+                        Text(s.message, Modifier.padding(16.dp), color = Accent)
                     if (s.results.isEmpty() && !s.loading) {
                         Column(
                             Modifier.padding(horizontal = 18.dp)
                                 .verticalScroll(rememberScrollState())
                         ) {
-                            TextButton({ nav.preferences = "账号与域名" }) {
-                                Text("${app.host()} · " + (app.account()?.name ?: "登录或切换域名"))
+                            Row(
+                                Modifier.fillMaxWidth()
+                                    .clickable { nav.preferences = "账号与域名" }
+                                    .padding(vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    Icons.Outlined.Language,
+                                    null,
+                                    Modifier.size(18.dp),
+                                    tint = Muted,
+                                )
+                                Text(
+                                    app.host(),
+                                    Modifier.padding(start = 7.dp).weight(1f),
+                                    color = Muted,
+                                    fontSize = 13.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    app.account()?.name ?: "登录或切换域名",
+                                    Modifier.widthIn(max = 180.dp),
+                                    color = Accent,
+                                    fontSize = 13.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Icon(
+                                    Icons.Outlined.ChevronRight,
+                                    null,
+                                    Modifier.size(18.dp),
+                                    tint = Accent,
+                                )
                             }
                             if (s.mode == 0 && app.get("searches").isNotBlank()) {
                                 Text(
@@ -256,7 +287,9 @@ fun SearchPage() {
                             .values
                             .toList()
                     LazyVerticalGrid(
-                        if (s.grid) GridCells.Adaptive(100.dp) else GridCells.Fixed(1),
+                        if (s.grid) GridCells.Adaptive(98.dp)
+                        else if (s.selected == null) GridCells.Adaptive(360.dp)
+                        else GridCells.Fixed(1),
                         Modifier.weight(1f),
                         contentPadding = PaddingValues(15.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -274,17 +307,31 @@ fun SearchPage() {
                                 b.label + if (versions.size > 1) " · ${versions.size} 个版本" else ""
                             if (s.grid)
                                 Column(mod) {
-                                    RemoteCover(b, 90)
-                                    Text(b.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                    Text(label, fontSize = 11.sp, color = Muted)
+                                    RemoteCover(b, 108)
+                                    Text(
+                                        b.title,
+                                        Modifier.padding(top = 7.dp),
+                                        fontSize = 15.sp,
+                                        lineHeight = 21.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        minLines = 2,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(label, fontSize = 12.sp, color = Muted)
                                 }
                             else
                                 Column {
                                     Row(mod, verticalAlignment = Alignment.CenterVertically) {
-                                        RemoteCover(b, 46)
-                                        Column(Modifier.padding(start = 12.dp)) {
+                                        RemoteCover(b, 50)
+                                        Column(
+                                            Modifier.padding(start = 13.dp),
+                                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                                        ) {
                                             Text(
                                                 b.title,
+                                                fontSize = 17.sp,
+                                                lineHeight = 23.sp,
                                                 fontWeight = FontWeight.SemiBold,
                                                 maxLines = 2,
                                                 overflow = TextOverflow.Ellipsis,
@@ -295,9 +342,10 @@ fun SearchPage() {
                                                     .joinToString(" · "),
                                                 fontSize = 13.sp,
                                                 color = Muted,
-                                                maxLines = 1,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis,
                                             )
-                                            Text(label, fontSize = 12.sp, color = Red)
+                                            Text(label, fontSize = 13.sp, color = Accent)
                                         }
                                     }
                                     HorizontalDivider()
@@ -373,7 +421,7 @@ private fun Details(
     Column(Modifier.fillMaxSize()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Action(Icons.AutoMirrored.Outlined.ArrowBack, "返回搜索", back)
-            Text("图书详情", Modifier.weight(1f))
+            Text("图书详情", Modifier.weight(1f), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
             Action(if (saved) Icons.Outlined.Bookmark else Icons.Outlined.BookmarkBorder, "云端收藏") {
                 scope.launch {
                     runCatching {
@@ -394,37 +442,91 @@ private fun Details(
             Row(Modifier.padding(top = 12.dp)) {
                 RemoteCover(item, 84)
                 Column(Modifier.padding(start = 15.dp)) {
-                    Text(item.title, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                    Text(item.author, fontSize = 14.sp, color = Muted)
-                    Text(item.version, fontSize = 13.sp, color = Muted)
-                    Text(item.label, color = Red, fontSize = 13.sp)
+                    Text(
+                        item.title,
+                        fontSize = 22.sp,
+                        lineHeight = 29.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Serif,
+                    )
+                    if (item.author.isNotBlank())
+                        Text(
+                            item.author,
+                            Modifier.padding(top = 5.dp),
+                            fontSize = 15.sp,
+                            color = Muted,
+                        )
+                    Text(
+                        item.label,
+                        Modifier.padding(top = 8.dp),
+                        color = Accent,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
                 }
             }
-            for ((key, label) in
-                listOf(
-                    "isbn13" to "ISBN",
-                    "isbn" to "ISBN",
-                    "language" to "语言",
-                    "pages" to "页数",
-                )) if (item.field(key).isNotBlank())
-                Text("$label　${item.field(key)}", fontSize = 14.sp)
-            if (available.size > 1) {
-                Text("版本与格式", fontWeight = FontWeight.SemiBold)
-                available.forEach { v ->
-                    Text(
-                        v.version + "　" + v.label,
-                        Modifier.fillMaxWidth().clickable { select(v) }.padding(vertical = 7.dp),
-                        color = if (item.ref == v.ref) Red else Ink,
+            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                val meta =
+                    listOf(
+                        "译者" to item.field("translator"),
+                        "出版社" to item.field("publisher"),
+                        "出版年份" to item.field("year"),
+                        "版次" to item.field("edition"),
+                        "语言" to item.field("language"),
+                        "页数" to item.field("pages"),
+                        "ISBN" to item.field("isbn13").ifBlank { item.field("isbn") },
                     )
+                for ((name, value) in meta) if (value.isNotBlank()) {
+                    Row(Modifier.fillMaxWidth()) {
+                        Text(name, Modifier.widthIn(min = 74.dp), fontSize = 14.sp, color = Muted)
+                        Text(value, Modifier.weight(1f), fontSize = 14.sp)
+                    }
+                }
+            }
+            if (available.size > 1) {
+                HorizontalDivider()
+                SectionTitle("版本与格式")
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for (v in available) {
+                        val selected = item.ref == v.ref
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .background(
+                                    if (selected) MaterialTheme.colorScheme.secondaryContainer
+                                    else Buff,
+                                    RoundedCornerShape(9.dp),
+                                )
+                                .clickable { select(v) }
+                                .padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                if (v.version.isNotBlank())
+                                    Text(v.version, fontSize = 14.sp, lineHeight = 21.sp)
+                                Text(
+                                    v.label,
+                                    fontSize = 13.sp,
+                                    color = if (selected) Accent else Muted,
+                                )
+                            }
+                            if (selected)
+                                Icon(
+                                    Icons.Outlined.Check,
+                                    "当前版本",
+                                    Modifier.size(20.dp),
+                                    tint = Accent,
+                                )
+                        }
+                    }
                 }
             }
             if (item.field("description").isNotBlank()) {
                 HorizontalDivider()
-                Text("内容简介", fontWeight = FontWeight.Bold)
+                SectionTitle("内容简介")
                 Text(
                     Html.fromHtml(item.field("description"), 0).toString(),
-                    fontSize = 15.sp,
-                    lineHeight = 26.sp,
+                    fontSize = 16.sp,
+                    lineHeight = 28.sp,
                 )
             }
         }
@@ -436,14 +538,16 @@ private fun Details(
         ) {
             OutlinedButton(
                 { if (local != null) nav.read(local) else app.queue(item, false, host) },
-                Modifier.weight(1f),
+                Modifier.weight(1f).heightIn(min = 48.dp),
+                shape = RoundedCornerShape(11.dp),
                 enabled = allowed,
             ) {
                 Text(if (local == null) "下载" else "阅读")
             }
             Button(
                 { if (local != null) nav.send = local else send = true },
-                Modifier.weight(1.5f),
+                Modifier.weight(1.5f).heightIn(min = 48.dp),
+                shape = RoundedCornerShape(11.dp),
                 enabled = allowed,
             ) {
                 Text("发送到 Kindle")

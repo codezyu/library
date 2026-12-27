@@ -41,19 +41,53 @@ fun Profile() {
             listOf(
                 Triple("账号与域名", Icons.Outlined.ManageAccounts, app.account()?.name ?: "未登录"),
                 Triple("下载管理", Icons.Outlined.Download, "任务与目录"),
-                Triple("Kindle 推送", Icons.Outlined.SendToMobile, app.get("to").ifBlank { "未设置" }),
+                Triple(
+                    "Kindle 推送",
+                    Icons.AutoMirrored.Outlined.SendToMobile,
+                    app.get("to").ifBlank { "未设置" },
+                ),
                 Triple("AI 阅读助手", Icons.Outlined.AutoAwesome, "OpenCode Go"),
                 Triple("阅读与外观", Icons.Outlined.TextFields, "启动页与阅读偏好"),
                 Triple("应用更新", Icons.Outlined.SystemUpdate, "当前版本 v${BuildConfig.VERSION_NAME}"),
             )
-        entries.forEach { (s, i, label) ->
-            ListItem(
-                headlineContent = { Text(s) },
-                supportingContent = { Text(label) },
-                leadingContent = { Icon(i, null) },
-                trailingContent = { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null) },
-                modifier = Modifier.clickable { nav.preferences = s },
-            )
+        Column(
+            Modifier.widthIn(max = 680.dp)
+                .fillMaxWidth()
+                .align(Alignment.CenterHorizontally)
+                .padding(horizontal = 6.dp)
+        ) {
+            entries.forEachIndexed { index, (s, i, label) ->
+                ListItem(
+                    headlineContent = { Text(s, fontSize = 16.sp, fontWeight = FontWeight.Medium) },
+                    supportingContent = {
+                        Text(
+                            label,
+                            fontSize = 13.sp,
+                            color = Muted,
+                            modifier = Modifier.padding(top = 2.dp),
+                        )
+                    },
+                    leadingContent = {
+                        Box(
+                            Modifier.size(39.dp)
+                                .background(
+                                    Buff,
+                                    androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(i, null, tint = Ink, modifier = Modifier.size(21.dp))
+                        }
+                    },
+                    trailingContent = {
+                        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null)
+                    },
+                    modifier = Modifier.clickable { nav.preferences = s },
+                    colors = ListItemDefaults.colors(containerColor = Paper),
+                )
+                if (index != entries.lastIndex)
+                    HorizontalDivider(Modifier.padding(start = 71.dp, end = 15.dp))
+            }
         }
     }
 }
@@ -194,7 +228,7 @@ fun Accounts() {
                     app.setAccounts(all)
                     select(a.host)
                 },
-                color = if (a == all.firstOrNull { it.host == host }) Red else Ink,
+                color = if (a == all.firstOrNull { it.host == host }) Accent else Ink,
             )
             TextButton({
                 all = all - a
@@ -226,7 +260,7 @@ fun Accounts() {
     Text("添加账号", fontWeight = FontWeight.SemiBold)
     Field("邮箱", user) { user = it }
     Field("密码", pass, true) { pass = it }
-    Text(message, color = Red)
+    Text(message, color = Accent)
     Button(
         {
             val endpoint = host
@@ -307,7 +341,7 @@ fun GoSettings() {
     }) {
         Text("保存")
     }
-    Text(msg, color = Red)
+    Text(msg, color = Accent)
     for (m in models) TextButton({
         model = m.optString("id")
         effort = ""
@@ -417,7 +451,7 @@ fun MailSettings() {
             Text("发送测试邮件")
         }
     }
-    if (msg.isNotBlank()) Text(msg, color = Red)
+    if (msg.isNotBlank()) Text(msg, color = Accent)
     HorizontalDivider()
     Text("推送记录", fontWeight = FontWeight.SemiBold)
     Text(app.get("sent", "暂无记录"), fontSize = 13.sp)

@@ -9,17 +9,14 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import androidx.core.content.FileProvider
-import androidx.core.graphics.drawable.toBitmap
 import java.io.File
 import java.io.IOException
 import java.util.Locale
@@ -178,10 +175,7 @@ internal fun UpdatePage() {
         }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            val icon = remember(app) {
-                app.packageManager.getApplicationIcon(app.packageName).toBitmap(144, 144).asImageBitmap()
-            }
-            Image(icon, contentDescription = null, modifier = Modifier.size(44.dp))
+            LibraryMark(44.dp)
             Column(Modifier.padding(start = 14.dp)) {
                 Text("图书馆", fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
                 Text("当前版本 v${BuildConfig.VERSION_NAME}", color = Muted, fontSize = 14.sp)
@@ -244,7 +238,7 @@ internal fun UpdatePage() {
                         }
                     }
                 }
-            } else Text("已是最新版本", color = Red, fontWeight = FontWeight.Medium)
+            } else Text("已是最新版本", color = Accent, fontWeight = FontWeight.Medium)
         }
         if (state.error.isNotEmpty()) Text(state.error, color = MaterialTheme.colorScheme.error)
         if (!state.busy) {

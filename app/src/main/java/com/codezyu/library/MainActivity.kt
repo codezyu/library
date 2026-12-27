@@ -14,27 +14,21 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ViewList
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.*
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.*
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import androidx.fragment.app.FragmentActivity
 import kotlinx.coroutines.*
 
-val Ink = Color(0xff25241f)
-val Red = Color(0xff883c30)
-val Muted = Color(0xff706b62)
-val Paper = Color(0xfffcfbf8)
-val Buff = Color(0xfff2eee7)
 val Ctx = staticCompositionLocalOf<LibraryApp> { error("未初始化") }
 val Nav = staticCompositionLocalOf<LibraryNav> { error("未初始化") }
 
@@ -65,24 +59,7 @@ class MainActivity : FragmentActivity() {
         }
         navigation = nav
         setContent {
-            MaterialTheme(
-                colorScheme =
-                    lightColorScheme(
-                        primary = Red,
-                        onPrimary = Color.White,
-                        background = Paper,
-                        surface = Paper,
-                        onSurface = Ink,
-                        onBackground = Ink,
-                        surfaceVariant = Buff,
-                        secondaryContainer = Color(0xfff5e5dc),
-                        surfaceContainer = Paper,
-                        surfaceContainerLow = Paper,
-                        surfaceContainerHigh = Paper,
-                        outlineVariant = Color(0xffe6e2da),
-                        onSurfaceVariant = Muted,
-                    )
-            ) {
+            LibraryTheme {
                 CompositionLocalProvider(Ctx provides app, Nav provides nav) {
                     Surface(Modifier.fillMaxSize()) { LibraryScreen() }
                 }
@@ -102,6 +79,7 @@ class MainActivity : FragmentActivity() {
 fun LibraryScreen() {
     val app = Ctx.current
     val nav = Nav.current
+    val pages = rememberSaveableStateHolder()
     val snack = remember { SnackbarHostState() }
     LaunchedEffect(app.notice) {
         val n = app.notice
@@ -120,35 +98,16 @@ fun LibraryScreen() {
             else ->
                 Column(Modifier.fillMaxSize()) {
                     Box(Modifier.weight(1f)) {
-                        when (nav.tab) {
-                            0 -> SearchPage()
-                            1 -> Shelf()
-                            else -> Profile()
+                        pages.SaveableStateProvider(nav.tab) {
+                            when (nav.tab) {
+                                0 -> SearchPage()
+                                1 -> Shelf()
+                                else -> Profile()
+                            }
                         }
                     }
                     HorizontalDivider()
-                    NavigationBar(containerColor = Paper, windowInsets = WindowInsets(0, 0, 0, 0)) {
-                        val titles = listOf("找书", "书架", "我的")
-                        listOf(
-                                Icons.Outlined.Search,
-                                Icons.Outlined.AutoStories,
-                                Icons.Outlined.Person,
-                            )
-                            .forEachIndexed { i, ic ->
-                                NavigationBarItem(
-                                    selected = nav.tab == i,
-                                    onClick = { nav.tab = i },
-                                    icon = { Icon(ic, titles[i]) },
-                                    label = { Text(titles[i]) },
-                                    colors =
-                                        NavigationBarItemDefaults.colors(
-                                            indicatorColor = Buff,
-                                            selectedIconColor = Red,
-                                            selectedTextColor = Red,
-                                        ),
-                                )
-                            }
-                    }
+                    MainNavigation(nav)
                 }
         }
         SnackbarHost(snack, Modifier.align(Alignment.BottomCenter))
@@ -162,33 +121,54 @@ fun Action(icon: ImageVector, label: String, click: () -> Unit) =
     IconButton(onClick = click) { Icon(icon, label, Modifier.size(22.dp)) }
 
 @Composable
-fun Heading(text: String, actions: @Composable RowScope.() -> Unit = {}) {
+fun Heading(text: String, detail: String = "", actions: @Composable RowScope.() -> Unit = {}) {
     Row(
         Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 10.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text,
-            Modifier.weight(1f),
-            fontSize = 28.sp,
-            fontFamily = FontFamily.Serif,
-            fontWeight = FontWeight.Bold,
-        )
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text,
+                fontSize = 28.sp,
+                lineHeight = 36.sp,
+                fontFamily = FontFamily.Serif,
+                fontWeight = FontWeight.Bold,
+            )
+            if (detail.isNotBlank())
+                Text(
+                    detail,
+                    Modifier.padding(start = 10.dp, top = 6.dp),
+                    fontSize = 13.sp,
+                    color = Muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+        }
         actions()
     }
 }
 
 @Composable
 fun InlineSearch(q: String, label: String, change: (String) -> Unit, submit: (() -> Unit)? = null) {
-    OutlinedTextField(
+    TextField(
         q,
         change,
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 7.dp),
         singleLine = true,
-        placeholder = { Text(label, fontSize = 14.sp) },
+        placeholder = {
+            Text(label, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        },
         leadingIcon = { Icon(Icons.Outlined.Search, null, Modifier.size(20.dp)) },
-        trailingIcon = { if (q.isNotEmpty()) Action(Icons.Outlined.Close, "清空") { change("") } },
-        shape = RoundedCornerShape(10.dp),
+        trailingIcon =
+            if (q.isEmpty()) null else ({ Action(Icons.Outlined.Close, "清空") { change("") } }),
+        shape = RoundedCornerShape(12.dp),
+        colors =
+            TextFieldDefaults.colors(
+                unfocusedContainerColor = Buff,
+                focusedContainerColor = Buff,
+                unfocusedIndicatorColor = Color.Transparent,
+                focusedIndicatorColor = Color.Transparent,
+            ),
         keyboardOptions =
             androidx.compose.foundation.text.KeyboardOptions(
                 imeAction = androidx.compose.ui.text.input.ImeAction.Search
@@ -205,30 +185,7 @@ fun Cover(b: Book, width: Int = 48) {
         produceState<android.graphics.Bitmap?>(null, b.id) {
             value = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(app.cover(b.id).path) }
         }
-    val mod = Modifier.width(width.dp).aspectRatio(.68f).clip(RoundedCornerShape(3.dp))
-    bitmap?.let { Image(it.asImageBitmap(), null, mod, contentScale = ContentScale.Crop) }
-        ?: Box(
-            mod.background(
-                    listOf(
-                        Color(0xff244b46),
-                        Color(0xff493f36),
-                        Color(0xff743831),
-                        Color(0xff253e5a),
-                    )[b.id.first().code % 4]
-                )
-                .padding(5.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                b.title,
-                fontFamily = FontFamily.Serif,
-                fontSize = (width / 5).coerceIn(10, 17).sp,
-                lineHeight = (width / 4).coerceIn(13, 23).sp,
-                color = Color.White,
-                maxLines = 4,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+    BookArtwork(bitmap, b.title, b.author, b.id, width)
 }
 
 @Composable
@@ -280,16 +237,31 @@ fun Shelf() {
     }
     Column(Modifier.fillMaxSize()) {
         if (selected.isEmpty())
-            Heading("书架") {
+            Heading("书架", if (app.books.isEmpty()) "" else "${app.books.size} 本") {
                 Action(Icons.Outlined.Search, "搜索书架") {
                     searching = !searching
                     if (!searching) q = ""
                 }
-                Action(if (grid) Icons.Outlined.ViewList else Icons.Outlined.GridView, "切换布局") {
+                Action(
+                    if (grid) Icons.AutoMirrored.Outlined.ViewList else Icons.Outlined.GridView,
+                    "切换布局",
+                ) {
                     grid = !grid
                     app.put("grid", if (grid) "1" else "0")
                 }
-                Action(Icons.Outlined.Add, "导入图书") { choose() }
+                IconButton(onClick = { choose() }) {
+                    Box(
+                        Modifier.size(34.dp).background(Accent, RoundedCornerShape(12.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Outlined.Add,
+                            "导入图书",
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                }
             }
         else
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -301,56 +273,57 @@ fun Shelf() {
         if (app.busy > 0) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (app.books.isEmpty()) {
             Column(
-                Modifier.weight(1f).fillMaxWidth().padding(bottom = 60.dp),
+                Modifier.weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                Icon(Icons.Outlined.AutoStories, null, Modifier.size(48.dp), tint = Red)
-                Spacer(Modifier.height(20.dp))
+                LibraryMark(76.dp)
+                Spacer(Modifier.height(21.dp))
                 Text(
                     "从第一本书开始",
-                    fontSize = 21.sp,
+                    fontSize = 23.sp,
                     fontWeight = FontWeight.SemiBold,
                     fontFamily = FontFamily.Serif,
                 )
                 Text(
-                    "支持 EPUB 和 PDF，可一次选择多本",
-                    Modifier.padding(top = 8.dp, bottom = 22.dp),
+                    "选择手机或平板上的 EPUB、PDF，可多选",
+                    Modifier.padding(top = 9.dp, bottom = 22.dp),
                     color = Muted,
                     fontSize = 14.sp,
                 )
-                Button(onClick = { choose() }, shape = RoundedCornerShape(10.dp)) { Text("导入本地图书") }
+                Button(
+                    onClick = { choose() },
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    Icon(Icons.Outlined.Add, null, Modifier.size(19.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("导入本地图书")
+                }
                 TextButton(onClick = { nav.tab = 0 }) { Text("去找书") }
             }
         } else {
+            val labels =
+                (listOf("全部", "在读", "未读", "已读") +
+                        app.books.map { it.category }.filter(String::isNotBlank))
+                    .distinct()
             Row(
-                Modifier.padding(horizontal = 16.dp),
+                Modifier.padding(start = 19.dp, end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(
-                    Modifier.weight(1f).horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(18.dp),
-                ) {
-                    (listOf("全部", "在读", "未读", "已读") +
-                            app.books.map { it.category }.filter(String::isNotBlank))
-                        .distinct()
-                        .forEach { label ->
-                            Column(Modifier.clickable { filter = label }) {
-                                Text(
-                                    label,
-                                    Modifier.padding(vertical = 10.dp),
-                                    fontSize = 14.sp,
-                                    color = if (filter == label) Red else Muted,
-                                )
-                                if (filter == label)
-                                    HorizontalDivider(Modifier.width(27.dp), 2.dp, Red)
-                            }
-                        }
+                LibraryTabs(labels, labels.indexOf(filter), Modifier.weight(1f)) {
+                    filter = labels[it]
                 }
                 Box {
-                    TextButton(onClick = { sorting = true }) {
-                        Text(sort, fontSize = 12.sp)
-                        Icon(Icons.Outlined.ExpandMore, null, Modifier.size(16.dp))
+                    TextButton(
+                        onClick = { sorting = true },
+                        contentPadding = PaddingValues(horizontal = 8.dp),
+                    ) {
+                        Text(sort, fontSize = 13.sp, color = Muted)
+                        Icon(Icons.Outlined.ExpandMore, null, Modifier.size(16.dp), tint = Muted)
                     }
                     DropdownMenu(sorting, { sorting = false }) {
                         listOf("最近阅读", "最近添加", "书名").forEach {
@@ -366,102 +339,41 @@ fun Shelf() {
                 }
             }
             HorizontalDivider()
-            LazyVerticalGrid(
-                if (grid) GridCells.Adaptive(99.dp) else GridCells.Adaptive(355.dp),
-                Modifier.fillMaxWidth().weight(1f),
-                contentPadding = PaddingValues(horizontal = 18.dp),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                items(list, key = { it.id }) { b ->
-                    fun toggle() {
-                        selected = if (b.id in selected) selected - b.id else selected + b.id
+            if (list.isEmpty())
+                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Text(if (q.isNotEmpty()) "没有匹配的图书" else "这个分类下还没有书", color = Muted)
+                }
+            else {
+                val resume =
+                    list.firstOrNull()?.takeIf {
+                        !searching && sort == "最近阅读" && it.opened > 0 && it.progress < 100
                     }
-                    val mod =
-                        Modifier.fillMaxWidth()
-                            .background(if (b.id in selected) Buff else Color.Transparent)
-                            .combinedClickable(
-                                onLongClick = { toggle() },
-                                onClick = { if (selected.isNotEmpty()) toggle() else nav.read(b) },
-                            )
-                            .padding(vertical = 13.dp)
-                    if (grid)
-                        Column(mod, horizontalAlignment = Alignment.CenterHorizontally) {
-                            Cover(b, 93)
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    b.title,
-                                    Modifier.weight(1f),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    fontSize = 14.sp,
+                LazyVerticalGrid(
+                    if (grid) GridCells.Adaptive(94.dp) else GridCells.Adaptive(348.dp),
+                    Modifier.weight(1f).fillMaxWidth(),
+                    contentPadding = PaddingValues(start = 18.dp, end = 18.dp, bottom = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(17.dp),
+                ) {
+                    items(
+                        list,
+                        key = { it.id },
+                        span = { if (it == resume) GridItemSpan(maxLineSpan) else GridItemSpan(1) },
+                    ) { b ->
+                        fun toggle() {
+                            selected = if (b.id in selected) selected - b.id else selected + b.id
+                        }
+                        val mod =
+                            Modifier.fillMaxWidth()
+                                .combinedClickable(
+                                    onLongClick = { toggle() },
+                                    onClick = {
+                                        if (selected.isNotEmpty()) toggle() else nav.read(b)
+                                    },
                                 )
-                                Box(Modifier.clickable { nav.menu = b }.padding(5.dp)) {
-                                    Icon(Icons.Outlined.MoreHoriz, "更多", Modifier.size(18.dp))
-                                }
-                            }
-                            Text(
-                                if (b.opened > 0) "${b.progress}%" else b.status,
-                                fontSize = 12.sp,
-                                color = Muted,
-                            )
-                        }
-                    else
-                        Column {
-                            Row(mod, verticalAlignment = Alignment.CenterVertically) {
-                                Cover(b)
-                                Column(
-                                    Modifier.weight(1f).padding(horizontal = 13.dp),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    Text(
-                                        b.title,
-                                        fontSize = 17.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Text(
-                                        listOf(b.author, b.ext.uppercase(), b.category)
-                                            .filter(String::isNotEmpty)
-                                            .joinToString(" · "),
-                                        fontSize = 12.sp,
-                                        color = Muted,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Text(
-                                        if (b.opened == 0L) "未读"
-                                        else "${b.status} · ${b.progress}%",
-                                        fontSize = 12.sp,
-                                        color = if (b.opened > 0) Red else Muted,
-                                    )
-                                }
-                                Action(Icons.Outlined.MoreHoriz, "更多操作") { nav.menu = b }
-                            }
-                            HorizontalDivider()
-                        }
+                        ShelfEntry(b, b == resume, grid && b != resume, b.id in selected, mod)
+                    }
                 }
             }
-            if (list.isEmpty()) Text("没有匹配的图书", Modifier.padding(20.dp), color = Muted)
-            list
-                .firstOrNull { it.opened > 0 }
-                ?.takeIf { it.progress < 100 }
-                ?.let { last ->
-                    FilledTonalButton(
-                        onClick = { nav.read(last) },
-                        Modifier.fillMaxWidth().padding(16.dp, 10.dp),
-                        shape = RoundedCornerShape(9.dp),
-                        colors =
-                            ButtonDefaults.filledTonalButtonColors(
-                                containerColor = Buff,
-                                contentColor = Red,
-                            ),
-                    ) {
-                        Icon(Icons.Outlined.MenuBook, null, Modifier.size(18.dp))
-                        Spacer(Modifier.width(9.dp))
-                        Text("继续阅读《${last.title}》", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
         }
     }
     if (group)

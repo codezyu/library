@@ -5,11 +5,18 @@ package com.codezyu.library
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
@@ -80,7 +87,26 @@ fun Choices(labels: List<String>, selected: Int, choose: (Int) -> Unit) {
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        labels.forEachIndexed { i, l -> FilterChip(selected == i, { choose(i) }, { Text(l) }) }
+        labels.forEachIndexed { i, l ->
+            val active = selected == i
+            Box(
+                Modifier.heightIn(min = 46.dp)
+                    .selectable(active, role = Role.RadioButton, onClick = { choose(i) }),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    l,
+                    Modifier.background(
+                            if (active) MaterialTheme.colorScheme.secondaryContainer else Buff,
+                            RoundedCornerShape(9.dp),
+                        )
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    fontSize = 14.sp,
+                    color = if (active) Accent else Muted,
+                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                )
+            }
+        }
     }
 }
 
@@ -94,13 +120,26 @@ private fun Tune(
 ) {
     val value = r.opts.optDouble(key, default.toDouble()).toFloat()
     var live by remember(value) { mutableFloatStateOf(value) }
-    Text("$name　${(live*100).roundToInt()}%", fontSize = 14.sp)
-    Slider(
-        live,
-        { live = it },
-        valueRange = range,
-        onValueChangeFinished = { r.option(key, live.toDouble()) },
-    )
+    Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(name, Modifier.widthIn(min = 44.dp), fontSize = 14.sp)
+        Slider(
+            live,
+            { live = it },
+            modifier = Modifier.weight(1f),
+            valueRange = range,
+            onValueChangeFinished = { r.option(key, live.toDouble()) },
+        )
+        Text(
+            "${(live*100).roundToInt()}%",
+            Modifier.widthIn(min = 44.dp),
+            color = Muted,
+            fontSize = 13.sp,
+        )
+    }
 }
 
 @Composable
@@ -128,14 +167,54 @@ fun ReaderPanel(r: Reading) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).navigationBarsPadding()) {
         if (r.panel in listOf("目录", "书签笔记", "全文检索", "进度")) {
             val tabs = listOf("目录", "书签笔记", "全文检索", "进度")
-            Choices(tabs, tabs.indexOf(r.panel)) { r.panel = tabs[it] }
+            LibraryTabs(tabs, tabs.indexOf(r.panel)) { r.panel = tabs[it] }
+            HorizontalDivider()
         }
         when (r.panel) {
             "排版" ->
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 22.dp)) {
                     Text("阅读偏好", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                     if (!r.fixed) {
-                        Choices(listOf("纯白", "纸色", "夜间", "浅绿"), r.tone) { r.option("tone", it) }
+                        Row(Modifier.padding(vertical = 14.dp)) {
+                            listOf("纯白", "纸色", "夜间", "浅绿").forEachIndexed { i, label ->
+                                Column(
+                                    Modifier.weight(1f)
+                                        .selectable(
+                                            i == r.tone,
+                                            role = Role.RadioButton,
+                                            onClick = { r.option("tone", i) },
+                                        ),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(5.dp),
+                                ) {
+                                    Box(
+                                        Modifier.size(38.dp)
+                                            .background(readingColors[i], CircleShape)
+                                            .border(
+                                                if (i == r.tone) 2.dp else 1.dp,
+                                                if (i == r.tone) Accent
+                                                else Muted.copy(alpha = .34f),
+                                                CircleShape,
+                                            ),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        if (i == r.tone)
+                                            Icon(
+                                                Icons.Outlined.Check,
+                                                null,
+                                                Modifier.size(18.dp),
+                                                tint =
+                                                    if (i == 2) Color.White else Color(0xff12574a),
+                                            )
+                                    }
+                                    Text(
+                                        label,
+                                        fontSize = 13.sp,
+                                        color = if (i == r.tone) Accent else Muted,
+                                    )
+                                }
+                            }
+                        }
                         Choices(
                             listOf("宋体", "黑体", "原书样式"),
                             if (r.opts.optBoolean("publisher")) 2
@@ -160,7 +239,7 @@ fun ReaderPanel(r: Reading) {
                             r.option("columns", it)
                         }
                     Text(
-                        "修改自动保存在本书。本机${if(r.device=="tablet")"平板" else "手机"}设置可用于其他书。",
+                        "修改会自动保存到本书。设为默认后，其他未单独设置的书也会沿用。",
                         color = Muted,
                         fontSize = 12.sp,
                     )
@@ -216,26 +295,45 @@ fun ReaderPanel(r: Reading) {
             }
             "目录" -> {
                 val toc = r.toc
-                LazyColumn(Modifier.heightIn(max = 445.dp)) {
+                val current =
+                    remember(r.current) {
+                        if (r.book.pdf) r.current.toIntOrNull() ?: 0
+                        else {
+                            val href = r.current.locator()?.href?.toString()?.substringBefore('#')
+                            toc.indexOfFirst { it.href.toString().substringBefore('#') == href }
+                        }
+                    }
+                LazyColumn(
+                    Modifier.heightIn(max = 445.dp),
+                    state = rememberLazyListState((current - 1).coerceAtLeast(0)),
+                ) {
                     if (r.book.pdf)
                         items(r.pdf!!.pageCount) { i ->
                             Text(
                                 "第 ${i+1} 页",
-                                Modifier.fillMaxWidth()
-                                    .clickable { r.jump(i.toString()) }
-                                    .padding(vertical = 12.dp),
+                                color = if (i == current) Accent else Ink,
+                                fontWeight =
+                                    if (i == current) FontWeight.Bold else FontWeight.Normal,
+                                modifier =
+                                    Modifier.fillMaxWidth()
+                                        .clickable { r.jump(i.toString()) }
+                                        .padding(vertical = 12.dp),
                             )
                         }
                     else
                         itemsIndexed(toc) { i, link ->
                             Text(
                                 link.title ?: "第 ${i+1} 节",
-                                Modifier.fillMaxWidth()
-                                    .clickable {
-                                        r.epub?.go(link, false)
-                                        r.panel = ""
-                                    }
-                                    .padding(vertical = 12.dp),
+                                color = if (i == current) Accent else Ink,
+                                fontWeight =
+                                    if (i == current) FontWeight.Bold else FontWeight.Normal,
+                                modifier =
+                                    Modifier.fillMaxWidth()
+                                        .clickable {
+                                            r.epub?.go(link, false)
+                                            r.panel = ""
+                                        }
+                                        .padding(vertical = 12.dp),
                             )
                         }
                 }
@@ -262,7 +360,7 @@ fun ReaderPanel(r: Reading) {
                                 .padding(vertical = 10.dp)
                         ) {
                             Column(Modifier.weight(1f)) {
-                                Text(p.label, fontSize = 12.sp, color = Red)
+                                Text(p.label, fontSize = 12.sp, color = Accent)
                                 Text(p.text.trim(), maxLines = 5, overflow = TextOverflow.Ellipsis)
                             }
                             if (notes)

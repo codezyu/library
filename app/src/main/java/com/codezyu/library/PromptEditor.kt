@@ -70,7 +70,7 @@ internal fun PromptEditor(initial: PromptKind, dismiss: () -> Unit) {
                                     color =
                                         if (selected) MaterialTheme.colorScheme.secondaryContainer
                                         else Buff,
-                                    contentColor = if (selected) Red else Ink,
+                                    contentColor = if (selected) Accent else Ink,
                                     shape = RoundedCornerShape(8.dp),
                                 ) {
                                     Box(

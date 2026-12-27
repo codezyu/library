@@ -279,7 +279,7 @@ fun Assistant(r: Reading, wide: Boolean, modifier: Modifier) {
     }
     Column(modifier.background(Paper).padding(horizontal = 16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Outlined.AutoAwesome, null, tint = Red, modifier = Modifier.size(21.dp))
+            Icon(Icons.Outlined.AutoAwesome, null, tint = Accent, modifier = Modifier.size(21.dp))
             Text(
                 "AI 阅读助手",
                 Modifier.weight(1f).padding(start = 8.dp),
@@ -296,19 +296,37 @@ fun Assistant(r: Reading, wide: Boolean, modifier: Modifier) {
                 }
             Action(Icons.Outlined.Close, "关闭") { r.assistant = false }
         }
-        Choices(listOf("问这本书", "全书摘要"), ai.tab) { ai.tab = it }
+        LibraryTabs(listOf("问这本书", "全书摘要"), ai.tab) { ai.tab = it }
+        HorizontalDivider()
         Column(
             Modifier.fillMaxWidth().weight(1f).verticalScroll(list),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             val entries = if (ai.tab == 0) ai.chats else listOfNotNull(ai.summary)
             if (entries.isEmpty()) {
-                Text(
-                    r.book.title,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 20.sp,
-                    modifier = Modifier.padding(top = 18.dp),
-                )
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Cover(r.book, 42)
+                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                        Text(
+                            r.book.title,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 20.sp,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (r.book.author.isNotBlank())
+                            Text(
+                                r.book.author,
+                                fontSize = 13.sp,
+                                color = Muted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                    }
+                }
                 Text(
                     if (ai.tab == 0) "从本书原文中查找依据，点击出处返回对应段落。" else "归纳全书概览、核心要点和分章摘要。",
                     color = Muted,
@@ -318,7 +336,7 @@ fun Assistant(r: Reading, wide: Boolean, modifier: Modifier) {
                         Text(
                             q,
                             Modifier.clickable { ai.draft = q }.padding(vertical = 6.dp),
-                            color = Red,
+                            color = Accent,
                         )
                     }
             }
@@ -326,9 +344,10 @@ fun Assistant(r: Reading, wide: Boolean, modifier: Modifier) {
                 Text(
                     entry.question,
                     Modifier.align(Alignment.End)
-                        .background(Buff, RoundedCornerShape(10.dp))
+                        .background(Buff, RoundedCornerShape(13.dp, 13.dp, 3.dp, 13.dp))
                         .padding(11.dp),
                 )
+                val linkColor = Accent
                 val links =
                     androidx.compose.ui.text.buildAnnotatedString {
                         append(entry.answer)
@@ -343,7 +362,7 @@ fun Assistant(r: Reading, wide: Boolean, modifier: Modifier) {
                                         androidx.compose.ui.text.TextLinkStyles(
                                             style =
                                                 androidx.compose.ui.text.SpanStyle(
-                                                    color = Red,
+                                                    color = linkColor,
                                                     fontWeight = FontWeight.Bold,
                                                 )
                                         ),
@@ -355,12 +374,14 @@ fun Assistant(r: Reading, wide: Boolean, modifier: Modifier) {
                                 )
                             }
                     }
-                Text(links, fontSize = 15.sp, lineHeight = 26.sp)
+                Text(links, fontSize = 16.sp, lineHeight = 28.sp)
+                if (entry.refs.isNotEmpty())
+                    Text("原文出处", color = Muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                 for ((i, p) in entry.refs.withIndex()) {
                     Text(
                         "${i+1}　${p.label}  ›",
                         Modifier.fillMaxWidth().clickable { visit(p) }.padding(vertical = 4.dp),
-                        color = Red,
+                        color = Accent,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -370,7 +391,7 @@ fun Assistant(r: Reading, wide: Boolean, modifier: Modifier) {
             }
         }
         if (ai.running) LinearProgressIndicator(Modifier.fillMaxWidth())
-        if (ai.status.isNotEmpty()) Text(ai.status, fontSize = 13.sp, color = Red, maxLines = 4)
+        if (ai.status.isNotEmpty()) Text(ai.status, fontSize = 13.sp, color = Accent, maxLines = 4)
         if (ai.tab == 0)
             OutlinedTextField(
                 ai.draft,
@@ -378,6 +399,7 @@ fun Assistant(r: Reading, wide: Boolean, modifier: Modifier) {
                 Modifier.fillMaxWidth().padding(top = 6.dp),
                 placeholder = { Text("针对本书提问…") },
                 maxLines = 3,
+                shape = RoundedCornerShape(13.dp),
                 leadingIcon =
                     if (ai.chats.isEmpty() || questions.isEmpty()) null
                     else {
